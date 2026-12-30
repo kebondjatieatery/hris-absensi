@@ -1085,7 +1085,7 @@ ACT.kondel = function (el) { var id = el.getAttribute('data-id'), x = S.ui.kon.i
 /* ═════════ KONTRAK ONLINE: editor HRD, pembaca, tanda tangan ═════════ */
 SUB.konedit = SUB.kontpl = 'konhr';
 var KO_ST = { 'Draf': 'neutral', 'Menunggu Karyawan': 'menunggu', 'Menunggu HRD': 'menunggu', 'Selesai': 'aktif', 'Dihapus': 'dibatalkan' };
-var KO_KODE = [['jabatan', 'jabatan'], ['lama_training', 'lama training'], ['upah_training', 'total upah training + rincian'], ['lama_kontrak', 'lama kontrak'], ['upah', 'total upah kontrak + rincian'], ['hari_bayar', 'hari gajian'], ['toleransi', 'toleransi terlambat dari Pengaturan'], ['nama', 'nama karyawan'], ['mulai', 'tanggal mulai'], ['akhir', 'tanggal berakhir'], ['tanggal', 'tanggal kontrak'], ['pasal', 'nomor pasal ini']];
+var KO_KODE = [['jabatan', 'jabatan'], ['lama_training', 'lama training'], ['upah_training', 'total upah training + terbilang'], ['lama_kontrak', 'lama kontrak'], ['upah', 'total upah kontrak + terbilang'], ['hari_bayar', 'hari gajian'], ['toleransi', 'toleransi terlambat dari Pengaturan'], ['nama', 'nama karyawan'], ['mulai', 'tanggal mulai'], ['akhir', 'tanggal berakhir'], ['tanggal', 'tanggal kontrak'], ['pasal', 'nomor pasal ini']];
 function salin(o) { return JSON.parse(JSON.stringify(o)); }
 function ribu(n) { n = String(n == null ? '' : n).replace(/\D/g, '').replace(/^0+(?=\d)/, ''); return n.replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
 function koPasangTunggu(t) {
@@ -1140,7 +1140,7 @@ function kuTotal(d, x) { return (+d['upah' + x] || 0) + (+d['tj' + x] || 0) + (+
 function tabelUpah(d, tr, sat) {
   var X = tr ? [['T', 'Training'], ['', 'Kontrak']] : [['', 'Kontrak']];
   return '<div class="kup' + (tr ? '' : ' satu') + '"><div class="kur kuh"><span>Rupiah ' + sat + '</span>' + X.map(function (x) { return '<b>' + x[1] + '</b>'; }).join('') + '</div>' + KU.map(function (k) { return '<div class="kur"><span>' + k[1] + (k[2] ? '<i class="req">*</i>' : '') + '</span>' + X.map(function (x) { var n = k[0] + x[0]; return '<input class="inp" id="ke-' + n + '" data-in="keuang" data-f="' + n + '" value="' + ribu(+d[n] || '') + '" inputmode="numeric" maxlength="13" placeholder="0" aria-label="' + k[1] + ' ' + x[1].toLowerCase() + '">'; }).join('') + '</div>'; }).join('') +
-    '<div class="kur kut"><span>Total</span>' + X.map(function (x) { return '<b id="ku-' + x[0] + '">Rp ' + (ribu(kuTotal(d, x[0])) || '0') + '</b>'; }).join('') + '</div></div><p class="muted" style="margin:0;font-size:13px">Total dan rinciannya ditulis di kontrak. Komponen yang kosong tidak ditulis.</p>';
+    '<div class="kur kut"><span>Total</span>' + X.map(function (x) { return '<b id="ku-' + x[0] + '">Rp ' + (ribu(kuTotal(d, x[0])) || '0') + '</b>'; }).join('') + '</div></div><label class="kck" style="margin:0"><input type="checkbox" id="ke-rinci" data-ch="kerinci"' + (d.rinci ? ' checked' : '') + '><span>Tulis juga rinciannya di kontrak<br><small class="muted">Bila tidak dicentang, yang tertulis di kontrak hanya totalnya.</small></span></label>';
 }
 V.konedit = {
   html: function () {
@@ -1158,6 +1158,7 @@ V.konedit = {
 function keUbah(k, v) { var e = S.ui.ke; e.d[k] = v; e.ubah = true; ['T', ''].forEach(function (x) { var b = document.getElementById('ku-' + x); if (b) b.textContent = 'Rp ' + (ribu(kuTotal(e.d, x)) || '0'); }); if (/^(mulai|training|lama)$/.test(k)) { var a = koBlnTambah(e.d), x = $('#ke-ak'); if (x) x.textContent = a ? 'Berakhir ' + fTglL(a) : ''; } }
 INP.ke = function (el) { keUbah(el.getAttribute('data-f'), el.value); };
 INP.keuang = function (el) { var n = el.value.length - el.selectionEnd; el.value = ribu(el.value); try { var p = Math.max(0, el.value.length - n); el.setSelectionRange(p, p); } catch (e) { } keUbah(el.getAttribute('data-f'), el.value.replace(/\D/g, '')); };
+CHG.kerinci = function (el) { keUbah('rinci', el.checked); };
 CHG.ketipe = function (el) { keUbah('tipe', el.value); rerender(); };
 CHG.kejenis = function (el) {
   var e = S.ui.ke, v = el.value, ganti = function () { keUbah('jenis', v); e.pasal = salin(e.tpl[v]); e.isiUbah = false; e.buka = -1; rerender(); };
