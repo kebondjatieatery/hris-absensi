@@ -308,25 +308,25 @@ td .btn,td .pill,.mcard .b2 .btn{vertical-align:middle}
 /* ── Halaman login hidup ── */
 #latar{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0;background:linear-gradient(160deg,#F7FAF6,#EEF5EE 55%,#FBF6E9)}
 #view-login{position:relative;z-index:1}#view-app{animation:pudar .35s ease-out}
-.ch{position:absolute;border-radius:50%;width:75vmax;height:75vmax;will-change:transform}
-.c1{left:-30vmax;top:-35vmax;background:radial-gradient(closest-side,rgba(22,163,74,.26),transparent);animation:hanyut1 19s ease-in-out infinite alternate}
-.c2{right:-32vmax;bottom:-38vmax;background:radial-gradient(closest-side,rgba(227,170,50,.30),transparent);animation:hanyut2 23s ease-in-out infinite alternate}
-.c3{left:25vmax;top:15vmax;width:55vmax;height:55vmax;background:radial-gradient(closest-side,rgba(134,239,172,.26),transparent);animation:hanyut3 27s ease-in-out infinite alternate}
+#latar .ch{position:absolute;border-radius:50%;width:75vmax;height:75vmax;will-change:transform}
+#latar .c1{left:-30vmax;top:-35vmax;background:radial-gradient(closest-side,rgba(22,163,74,.26),transparent);animation:hanyut1 19s ease-in-out infinite alternate}
+#latar .c2{right:-32vmax;bottom:-38vmax;background:radial-gradient(closest-side,rgba(227,170,50,.30),transparent);animation:hanyut2 23s ease-in-out infinite alternate}
+#latar .c3{left:25vmax;top:15vmax;width:55vmax;height:55vmax;background:radial-gradient(closest-side,rgba(134,239,172,.26),transparent);animation:hanyut3 27s ease-in-out infinite alternate}
 @keyframes hanyut1{to{transform:translate3d(22vmax,16vmax,0) scale(1.18)}}
 @keyframes hanyut2{to{transform:translate3d(-20vmax,-14vmax,0) scale(1.12)}}
 @keyframes hanyut3{to{transform:translate3d(-18vmax,12vmax,0) scale(.85)}}
-.dn{position:absolute;top:-130px;color:#2F8F57;opacity:0;animation:jatuh linear infinite;will-change:transform}.dn.e{color:#DFA62E}
-.dn svg{display:block;width:100%;fill:currentColor;transform-origin:50% -40%;animation:ayun ease-in-out infinite alternate}.dn.m svg{animation-direction:alternate-reverse}
-.dn .u{fill:none;stroke:rgba(255,255,255,.55);stroke-width:1.1;stroke-linecap:round}
+#latar .dn{position:absolute;top:-130px;color:#2F8F57;opacity:0;animation:jatuh linear infinite;will-change:transform}#latar .dn.e{color:#DFA62E}
+#latar .dn svg{display:block;width:100%;fill:currentColor;transform-origin:50% -40%;animation:ayun ease-in-out infinite alternate}#latar .dn.m svg{animation-direction:alternate-reverse}
+#latar .dn .u{fill:none;stroke:rgba(255,255,255,.55);stroke-width:1.1;stroke-linecap:round}
 @keyframes jatuh{0%{transform:translate3d(0,0,0) rotate(0);opacity:0}10%{opacity:.42}80%{opacity:.36}100%{transform:translate3d(9vw,calc(100vh + 260px),0) rotate(150deg);opacity:0}}
 @keyframes ayun{from{transform:translateX(-26px) rotate(-26deg)}to{transform:translateX(26px) rotate(30deg)}}
 .auth-card.login{background:rgba(255,255,255,.86);border-color:rgba(255,255,255,.9);box-shadow:0 24px 60px -18px rgba(0,80,31,.22),0 2px 6px rgba(17,24,39,.04)}
 @supports (backdrop-filter:blur(1px)){@media (min-width:640px){.auth-card.login{background:rgba(255,255,255,.74);backdrop-filter:blur(18px) saturate(1.3)}}}
-.lg{position:relative;display:inline-flex;align-items:center;gap:12px;overflow:hidden;max-width:100%;padding:4px 6px}
-.login .lg img,#splash .lg img{max-height:64px;max-width:min(280px,66vw);display:block}
+.logo-hidup{position:relative;display:inline-flex;align-items:center;gap:12px;overflow:hidden;max-width:100%;padding:4px 6px}
+.login .logo-hidup img,#splash .logo-hidup img{max-height:64px;max-width:min(280px,66vw);display:block}
 .login .brand-row{margin-bottom:22px}
-.lg.muncul{animation:fokus 1.25s cubic-bezier(.16,1,.3,1) both}
-.lg.muncul:after{content:"";position:absolute;inset:-20% auto -20% 0;width:45%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.85),transparent);transform:translateX(-160%);animation:kilau 1s .95s ease-out both}
+.logo-hidup.muncul{animation:fokus 1.25s cubic-bezier(.16,1,.3,1) both}
+.logo-hidup.muncul:after{content:"";position:absolute;inset:-20% auto -20% 0;width:45%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.85),transparent);transform:translateX(-160%);animation:kilau 1s .95s ease-out both}
 @keyframes fokus{0%{opacity:0;filter:blur(22px);transform:translateX(-46px) scale(1.28)}55%{opacity:1;filter:blur(5px)}100%{opacity:1;filter:blur(0);transform:none}}
 @keyframes kilau{to{transform:translateX(330%)}}
 .masuk .auth-card{animation:naik .9s cubic-bezier(.16,1,.3,1) both}
@@ -336,10 +336,10 @@ td .btn,td .pill,.mcard .b2 .btn{vertical-align:middle}
 @keyframes muncul{from{opacity:0;filter:blur(7px);transform:translateY(16px)}}
 @keyframes pudar{from{opacity:0}}
 .login .btn-google{background:var(--card);transition:transform .2s,box-shadow .2s}.login .btn-google:hover{transform:translateY(-2px);box-shadow:0 12px 26px -10px rgba(0,80,31,.35)}.login .btn-google:active{transform:none}
-.titik{display:flex;gap:8px;margin-top:6px}.titik i{width:9px;height:9px;border-radius:50%;background:var(--primary-2);animation:denyut 1.1s ease-in-out infinite}.titik i:nth-child(2){animation-delay:.15s;background:#DFA62E}.titik i:nth-child(3){animation-delay:.3s}
+#splash .titik{display:flex;gap:8px;margin-top:6px}#splash .titik i{width:9px;height:9px;border-radius:50%;background:var(--primary-2);animation:denyut 1.1s ease-in-out infinite}#splash .titik i:nth-child(2){animation-delay:.15s;background:#DFA62E}#splash .titik i:nth-child(3){animation-delay:.3s}
 @keyframes denyut{0%,70%,100%{transform:none;opacity:.45}35%{transform:translateY(-8px);opacity:1}}
-[data-theme=dark] #latar{background:linear-gradient(160deg,#0B120F,#0E1A14 55%,#17150C)}[data-theme=dark] .auth-card.login{background:rgba(22,32,27,.84);border-color:rgba(255,255,255,.08)}[data-theme=dark] .lg.muncul:after{background:linear-gradient(100deg,transparent,rgba(255,255,255,.22),transparent)}
-[data-theme=dark] .c1{opacity:.7}[data-theme=dark] .c2{opacity:.45}[data-theme=dark] .c3{opacity:.3}
-@media (prefers-reduced-motion:reduce){.dn{display:none}}
+[data-theme=dark] #latar{background:linear-gradient(160deg,#0B120F,#0E1A14 55%,#17150C)}[data-theme=dark] .auth-card.login{background:rgba(22,32,27,.84);border-color:rgba(255,255,255,.08)}[data-theme=dark] .logo-hidup.muncul:after{background:linear-gradient(100deg,transparent,rgba(255,255,255,.22),transparent)}
+[data-theme=dark] #latar .c1{opacity:.7}[data-theme=dark] #latar .c2{opacity:.45}[data-theme=dark] #latar .c3{opacity:.3}
+@media (prefers-reduced-motion:reduce){#latar .dn{display:none}}
 /* logo berlatar putih menyatu dengan latar (tema terang) */
-:root:not([data-theme=dark]) .login .lg,:root:not([data-theme=dark]) #splash{mix-blend-mode:multiply}
+:root:not([data-theme=dark]) .login .logo-hidup,:root:not([data-theme=dark]) #splash{mix-blend-mode:multiply}

@@ -126,7 +126,7 @@ function buatLatar() {
   $('#latar').innerHTML = '<i class="ch c1"></i><i class="ch c2"></i><i class="ch c3"></i>' + a.map(function (x, i) { return '<span class="dn ' + x[5] + (i % 2 ? ' m' : '') + '" style="left:' + x[0] + '%;width:' + x[1] + 'px;filter:blur(' + x[2] + 'px);animation-duration:' + x[3] + 's;animation-delay:' + x[4] + 's"><svg viewBox="0 0 40 58" style="animation-duration:' + (x[3] / 3.5).toFixed(1) + 's">' + d + '</svg></span>'; }).join('');
 }
 /* Logo tampil dari buram ke tajam, lalu disapu kilau. */
-function logoHidup(gerak) { return '<div class="lg' + (gerak ? ' muncul' : '') + '">' + brandLogo() + (S.brand.logo ? '' : '<span>' + esc(S.brand.nama) + '</span>') + '</div>'; }
+function logoHidup(gerak) { return '<div class="logo-hidup' + (gerak ? ' muncul' : '') + '">' + brandLogo() + (S.brand.logo ? '' : '<span>' + esc(S.brand.nama) + '</span>') + '</div>'; }
 function isiSplash() { $('#splash').innerHTML = logoHidup(true) + '<div class="titik"><i></i><i></i><i></i></div><div class="muted">Memuat aplikasi…</div>'; }
 /* Alamat login ditandatangani server dan berlaku 6 jam; diperbarui bila halaman lama terbuka. */
 function siapkanLogin() {
