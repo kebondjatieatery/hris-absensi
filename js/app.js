@@ -82,7 +82,7 @@ function busy(btn, on, txt) {
 }
 
 /* ── penghubung server ── */
-var AMAN_ULANG = { init: 1, boot: 1, dashMe: 1, dashTeam: 1, absensi: 1, absensiTim: 1, rekap: 1, cutiMine: 1, inbox: 1, karyawan: 1, settings: 1, payInit: 1, payPeriode: 1, payLaporan: 1, slipMine: 1, kontrak: 1, logoGet: 1 };   // hanya membaca
+var AMAN_ULANG = { init: 1, boot: 1, dashMe: 1, dashTeam: 1, absensi: 1, absensiTim: 1, rekap: 1, cutiMine: 1, inbox: 1, karyawan: 1, settings: 1, payInit: 1, payPeriode: 1, payLaporan: 1, slipMine: 1, kontrak: 1, ko: 1, koGet: 1, koBaru: 1, koTpl: 1, logoGet: 1 };   // hanya membaca
 function kirim(a, d, tok) {
   // text/plain agar browser tidak mengirim preflight OPTIONS, yang tidak didukung Apps Script
   return fetch(GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ a: a, t: tok, d: d || {} }), credentials: 'omit', redirect: 'follow', cache: 'no-store', referrerPolicy: 'no-referrer' })
@@ -196,9 +196,9 @@ function navItems() {
   if (isApr()) n.push({ k: 'persetujuan', l: 'Persetujuan Cuti', i: 'cal-ok', bd: pend() });
   n.push({ k: 'laporan', l: 'Laporan', i: 'chart' });
   if (isEmp()) n.push({ k: 'slip', l: 'Slip Gaji', i: 'file' });
-  if (isEmp()) n.push({ k: 'kontrak', l: 'Kontrak Saya', i: 'pdf' });
+  if (isEmp()) n.push({ k: 'kontrak', l: 'Kontrak Saya', i: 'pdf', bd: (S.b.ko || {}).saya });
   if (m.pay) n.push({ k: 'payroll', l: 'Payroll', i: 'wallet' });
-  if (m.peran === 'Admin') { n.push({ k: 'karyawan', l: 'Data Karyawan', i: 'users' }); n.push({ k: 'pengaturan', l: 'Pengaturan', i: 'gear' }); }
+  if (m.peran === 'Admin') { n.push({ k: 'karyawan', l: 'Data Karyawan', i: 'users' }); if (isEmp()) n.push({ k: 'konhr', l: 'Kontrak Kerja', i: 'pencil', bd: (S.b.ko || {}).hrd }); n.push({ k: 'pengaturan', l: 'Pengaturan', i: 'gear' }); }
   return n;
 }
 function buildShell() {
@@ -568,9 +568,9 @@ CHG['cf-file'] = function (el) {
 };
 
 /* ═════════ LAMPIRAN (pratinjau dalam modal, tanpa tab baru) ═════════ */
-function showLampiran(id, aksi) {
+function showLampiran(id, aksi, v) {
   toast(aksi ? 'Memuat kontrak…' : 'Memuat lampiran…');
-  api(aksi || 'cutiFile', { id: id }).then(function (r) {
+  api(aksi || 'cutiFile', { id: id, v: v }).then(function (r) {
     if (!r.success) return toast(r.message, 'bad');
     var d = r.data, body;
     if (/^image\//.test(d.mime)) body = '<img src="data:' + d.mime + ';base64,' + d.b64 + '" alt="Lampiran" style="max-width:100%;border-radius:12px;display:block;margin:auto">';
@@ -1034,13 +1034,14 @@ ACT.konsemua = function () { S.ui.kKon = S.b.dashTeam.kontrak.some(function (x) 
 CHG.kkon = function (el) { S.ui.kKon = el.value; S.ui.kPg = 1; rerender(); };
 function kartuKontrak(x, hrd) {
   return '<div class="rwy' + (x.st === 'Berjalan' ? ' kini' : '') + '"><div class="h"><div><b>' + esc(x.jenis) + '</b><div class="muted" style="font-size:13px">' + fTgl(x.mulai) + ' – ' + (x.akhir ? fTgl(x.akhir) : 'seterusnya') + (x.nomor ? '<br>No. ' + esc(x.nomor) : '') + '</div></div><span class="pill ' + ({ Berjalan: 'aktif', Selesai: 'libur' }[x.st] || 'menunggu') + '">' + x.st + '</span></div>' + (hrd && x.cat ? '<p class="muted" style="margin:0 0 12px;font-size:13px">' + esc(x.cat) + '</p>' : '') +
-    '<div style="display:flex;gap:8px;flex-wrap:wrap">' + (x.file ? '<button class="btn sm" data-a="konfile" data-id="' + x.id + '">' + ic('pdf') + 'Buka Kontrak</button>' : '<span class="muted" style="font-size:13px;align-self:center">File belum diunggah</span>') + (hrd ? '<button class="btn sm" data-a="konedit" data-id="' + x.id + '">' + ic('pencil') + 'Ubah</button><button class="btn sm dng" data-a="kondel" data-id="' + x.id + '">Hapus</button>' : '') + '</div></div>';
+    '<div style="display:flex;gap:8px;flex-wrap:wrap">' + (x.file ? '<button class="btn sm" data-a="konfile" data-id="' + x.id + '">' + ic('pdf') + 'Buka Kontrak</button>' : '<span class="muted" style="font-size:13px;align-self:center">File belum diunggah</span>') + (x.mat ? '<button class="btn sm" data-a="konmat" data-id="' + x.id + '">' + ic('pdf') + 'Versi Bermeterai</button>' : '') + (hrd && x.on ? '<button class="btn sm" data-a="kocetak" data-id="' + x.on + '">' + ic('download') + 'Unduh untuk Meterai</button><button class="btn sm" data-a="konmatup" data-id="' + x.id + '">' + ic('upload') + (x.mat ? 'Ganti Versi Bermeterai' : 'Unggah Versi Bermeterai') + '</button>' : '') + (hrd && !x.on ? '<button class="btn sm" data-a="konedit" data-id="' + x.id + '">' + ic('pencil') + 'Ubah</button>' : '') + (hrd ? '<button class="btn sm dng" data-a="kondel" data-id="' + x.id + '">Hapus</button>' : '') + '</div></div>';
 }
 ACT.konfile = function (el) { showLampiran(el.getAttribute('data-id'), 'kontrakFile'); };
 /* karyawan: miliknya sendiri */
 V.kontrak = {
   html: function () {
     var d = S.b.konSaya, h = '<div class="ph"><div><h1>Kontrak Saya</h1><div class="sub">Riwayat kontrak kerja Anda. Bila ada yang tidak sesuai, hubungi HRD.</div></div></div>'; if (!d) return h + skel(3);
+    (d.tunggu || []).forEach(function (x) { h += '<div class="rwy kini" style="max-width:720px;margin-bottom:16px"><div class="h"><div><b>' + esc(x.jenis === 'Kontrak' ? 'Kontrak baru' : x.jenis) + '</b><div class="muted" style="font-size:13px">' + fTgl(x.mulai) + ' – ' + fTgl(x.akhir) + '<br>No. ' + esc(x.nomor) + '</div></div><span class="pill menunggu">' + (x.st === 'Menunggu Karyawan' ? 'Menunggu Anda' : 'Menunggu HRD') + '</span></div><button class="btn ' + (x.st === 'Menunggu Karyawan' ? 'pri' : '') + '" data-a="kobuka" data-id="' + x.id + '">' + (x.st === 'Menunggu Karyawan' ? 'Baca dan Tanda Tangani' : 'Lihat') + '</button></div>'; }); if (!d.items.length && (d.tunggu || []).length) return h;
     return h + (d.items.length ? '<div style="display:grid;gap:16px;max-width:720px">' + d.items.slice().reverse().map(function (x) { return kartuKontrak(x); }).join('') + '</div>' : '<div class="card">' + empty('Kontrak Anda belum diisi oleh HRD.', 'file') + '</div>');
   },
   load: function () { bg('kon', 'kontrak', {}, function (x) { S.b.konSaya = x; }, 'kontrak', 30000); }
@@ -1051,7 +1052,7 @@ ACT.kontrak = function (el) { var emp = el.getAttribute('data-id'); busy(el, tru
 function konModal() {
   var d = S.ui.kon, a = d.items, z = a[a.length - 1], b = a.filter(function (x) { return x.jenis !== 'Tetap'; }), w = '';
   if (z && z.akhir && b.length) { var bl = Math.round((dObj(z.akhir) - dObj(b[0].mulai)) / 864e5 / 30.44); if (bl >= 54) w = '<div class="banner warn">' + ic('alert-c') + '<span>Total kontrak sudah ' + Math.floor(bl / 12) + ' tahun ' + (bl % 12) + ' bulan. Batas kontrak berjangka adalah 5 tahun termasuk perpanjangan.</span></div>'; }
-  modal(mHead('Kontrak ' + konNama(d.emp).nama) + '<div class="mb" style="display:grid;gap:16px">' + w + (a.length ? a.slice().reverse().map(function (x) { return kartuKontrak(x, true); }).join('') : empty('Belum ada kontrak.', 'file')) + '</div><div class="mf"><button class="btn" data-a="mclose">Tutup</button>' + (z && !z.akhir ? '' : '<button class="btn pri" data-a="kontambah">' + ic('plus') + (z ? 'Perpanjang' : 'Tambah Kontrak') + '</button>') + '</div>', true);
+  modal(mHead('Kontrak ' + konNama(d.emp).nama) + '<div class="mb" style="display:grid;gap:16px">' + w + (a.length ? a.slice().reverse().map(function (x) { return kartuKontrak(x, true); }).join('') : empty('Belum ada kontrak.', 'file')) + '</div><div class="mf"><button class="btn" data-a="mclose">Tutup</button>' + (z && !z.akhir ? '' : '<button class="btn" data-a="kontambah">' + ic('upload') + 'Unggah File</button>' + (d.emp === S.b.me.id ? '' : '<button class="btn pri" data-a="koonline">' + ic('pencil') + 'Buat Online</button>')) + '</div>', true);
 }
 ACT.kontambah = function () { var d = S.ui.kon, z = d.items[d.items.length - 1]; konForm({ jenis: !z ? 'Kontrak' : z.jenis === 'Probation' ? 'Kontrak' : 'Perpanjangan', mulai: z ? addD(z.akhir, 1) : konNama(d.emp).gabung || '', akhir: '', nomor: '', cat: '', file: null }); };
 ACT.konedit = function (el) { konForm(Object.assign({}, S.ui.kon.items.filter(function (x) { return x.id === el.getAttribute('data-id'); })[0])); };
@@ -1078,8 +1079,190 @@ FORMS['f-kon'] = function (f) {
   if (!d.mulai) return toast('Isi tanggal mulai.', 'bad'); if (d.jenis !== 'Tetap' && !d.akhir) return toast('Isi tanggal berakhir.', 'bad'); if (d.jenis !== 'Tetap' && d.akhir < d.mulai) return toast('Tanggal berakhir tidak boleh sebelum tanggal mulai.', 'bad');
   busy(b, true, 'Menyimpan…'); Promise.resolve(S.ui.kf2).then(function (file) { if (file) d.file = file; return api('kontrakSave', d); }).then(function (r) { busy(b, false); if (!r.success) return toast(r.message, 'bad', 6000); konPasang(r.data); toast('Kontrak disimpan.', 'ok'); });
 };
-ACT.kondel = function (el) { var id = el.getAttribute('data-id'), x = S.ui.kon.items.filter(function (z) { return z.id === id; })[0]; confirmBox('Hapus kontrak ini?', x.jenis + ' ' + fTgl(x.mulai) + (x.akhir ? ' – ' + fTgl(x.akhir) : '') + ' akan dihapus beserta filenya. Hapus hanya bila salah input; kontrak yang sudah selesai sebaiknya dibiarkan.', 'Hapus', function () { api('kontrakDel', { id: id }).then(function (r) { if (!r.success) return toast(r.message, 'bad', 5000); konPasang(r.data); toast('Kontrak dihapus.', 'ok'); }); }, true); };
+ACT.kondel = function (el) { var id = el.getAttribute('data-id'), x = S.ui.kon.items.filter(function (z) { return z.id === id; })[0]; confirmBox('Hapus kontrak ini?', x.jenis + ' ' + fTgl(x.mulai) + (x.akhir ? ' – ' + fTgl(x.akhir) : '') + ' akan dihapus beserta filenya.' + (x.on ? ' Data Gaji tidak ikut berubah.' : '') + ' Hapus hanya bila salah input; kontrak yang sudah selesai sebaiknya dibiarkan.', 'Hapus', function () { api('kontrakDel', { id: id }).then(function (r) { if (!r.success) return toast(r.message, 'bad', 5000); konPasang(r.data); toast('Kontrak dihapus.', 'ok'); }); }, true); };
 
+
+/* ═════════ KONTRAK ONLINE: editor HRD, pembaca, tanda tangan ═════════ */
+SUB.konedit = SUB.kontpl = 'konhr';
+var KO_ST = { 'Draf': 'neutral', 'Menunggu Karyawan': 'menunggu', 'Menunggu HRD': 'menunggu', 'Selesai': 'aktif', 'Dihapus': 'dibatalkan' };
+var KO_KODE = [['jabatan', 'jabatan'], ['lama_training', 'lama training'], ['upah_training', 'upah training + terbilang'], ['lama_kontrak', 'lama kontrak'], ['upah', 'upah kontrak + terbilang'], ['hari_bayar', 'hari gajian'], ['toleransi', 'toleransi terlambat dari Pengaturan'], ['nama', 'nama karyawan'], ['mulai', 'tanggal mulai'], ['akhir', 'tanggal berakhir'], ['tanggal', 'tanggal kontrak'], ['pasal', 'nomor pasal ini']];
+function salin(o) { return JSON.parse(JSON.stringify(o)); }
+function ribu(n) { n = String(n == null ? '' : n).replace(/\D/g, '').replace(/^0+(?=\d)/, ''); return n.replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+function koPasangTunggu(t) {
+  if (t) S.b.ko = t; var k = S.b.ko || {}; [['kontrak', k.saya], ['konhr', k.hrd]].forEach(function (x) { $$('.side [data-nav=' + x[0] + ']').forEach(function (e) { var b = $('.bd', e); if (b) b.remove(); if (x[1]) e.insertAdjacentHTML('beforeend', '<span class="bd">' + x[1] + '</span>'); }); });
+}
+function koKurangi(k) { var o = Object.assign({ saya: 0, hrd: 0 }, S.b.ko); o[k] = Math.max(0, o[k] - 1); koPasangTunggu(o); }
+function koBanner() {
+  var k = (S.b && S.b.ko) || {}, h = '';
+  if (k.saya) h += '<div class="banner warn kob">' + ic('pencil') + '<span>Kontrak kerja Anda menunggu tanda tangan.</span><button class="btn sm" data-a="go" data-p="kontrak">Baca Kontrak</button></div>';
+  if (k.hrd) h += '<div class="banner warn kob">' + ic('pencil') + '<span>' + k.hrd + ' kontrak sudah ditandatangani karyawan, menunggu tanda tangan Anda.</span><button class="btn sm" data-a="go" data-p="konhr">Lihat</button></div>';
+  return h;
+}
+(function () { var f = V.dash.html; V.dash.html = function () { return koBanner() + f(); }; })();
+
+/* ── Daftar kontrak (HRD) ── */
+var KO_TAB = ['Semua', 'Draf', 'Menunggu', 'Selesai'];
+V.konhr = {
+  html: function () {
+    var d = S.b.koHr, tab = S.ui.koTab || 'Semua', h = '<div class="ph"><div><h1>Kontrak Kerja</h1><div class="sub">Tulis, kirim, dan tanda tangani kontrak langsung di aplikasi.</div></div><div class="acts"><button class="btn" data-a="kotpl">' + ic('sliders') + 'Atur Template</button><button class="btn pri" data-a="kobuat">' + ic('plus') + 'Buat Kontrak</button></div></div>';
+    if (!d) return h + skel(4); var a = d.items.filter(function (x) { return x.st !== 'Dihapus' && (tab === 'Semua' || x.st.indexOf(tab) === 0); });
+    return h + '<div class="seg" style="margin-bottom:20px;max-width:100%;overflow:auto">' + KO_TAB.map(function (t) { return '<button class="' + (t === tab ? 'on' : '') + '" data-a="kotab" data-v="' + t + '">' + t + '</button>'; }).join('') + '</div>' +
+      (a.length ? '<div class="kol">' + a.map(function (x) { return '<div class="card koc" data-a="kobuka" data-id="' + x.id + '" role="button" tabindex="0"><div class="lr">' + av(x.ini, x.nama) + '<div class="t"><b>' + esc(x.nama) + '</b><span>' + esc(x.jenis === 'Kontrak' ? 'Kontrak baru' : x.jenis) + ' · ' + esc(x.nomor || 'belum bernomor') + '</span></div></div><div class="kom"><span class="muted">' + (x.mulai ? fTgl(x.mulai) + ' – ' + fTgl(x.akhir) : '') + '</span><span class="pill ' + KO_ST[x.st] + '">' + x.st + '</span></div>' + (x.cat && x.st === 'Draf' ? '<div class="koq">Diminta perbaikan: ' + esc(x.cat) + '</div>' : '') + '</div>'; }).join('') + '</div>' : '<div class="card">' + empty(tab === 'Semua' ? 'Belum ada kontrak online. Tekan Buat Kontrak untuk memulai.' : 'Tidak ada kontrak di bagian ini.', 'file') + '</div>');
+  },
+  load: function () { bg('ko', 'ko', {}, function (x) { S.b.koHr = x; koPasangTunggu(x.tunggu); }, 'konhr', 15000); }
+};
+ACT.kotab = function (el) { S.ui.koTab = el.getAttribute('data-v'); rerender(); };
+ACT.kobuka = function (el) { koBuka(el.getAttribute('data-id')); };
+function koBuka(id) { S.ui.kb = null; S.ui.kbId = id; S.ui.kbDari = S.page === 'kontrak' ? 'kontrak' : 'konhr'; S.ui.ttd = []; go('konbaca'); }
+ACT.kobuat = function () {
+  var a = (S.b.karyawan || []).filter(function (k) { return k.aktif && k.id !== S.b.me.id; }); if (!a.length) return toast('Tambahkan karyawan terlebih dahulu.', 'bad');
+  modal(mHead('Buat kontrak untuk siapa?') + '<form id="f-kobuat" novalidate><div class="mb"><div class="fld"><label for="kb-e">Karyawan</label><select class="inp" id="kb-e">' + a.map(function (k) { return '<option value="' + k.id + '">' + esc(k.nama) + ' · ' + esc(k.jabatan) + '</option>'; }).join('') + '</select></div></div><div class="mf"><button type="button" class="btn" data-a="mclose">Batal</button><button class="btn pri" type="submit">Lanjut</button></div></form>');
+};
+FORMS['f-kobuat'] = function (f) { koMulai($('#kb-e').value, $('button[type=submit]', f)); };
+ACT.koonline = function (el) { koMulai(S.ui.kon.emp, el); };
+function koMulai(emp, b) {
+  busy(b, true, 'Menyiapkan…'); api('koBaru', { emp: emp }).then(function (r) { busy(b, false); if (!r.success) return toast(r.message, 'bad', 7000); closeModal(); var x = r.data; S.ui.ke = { id: '', emp: emp, d: x.d, tpl: x.tpl, pasal: salin(x.tpl[x.d.jenis]), gaji: x.gaji, ubah: true, isiUbah: false, buka: -1, cat: '' }; go('konedit'); });
+}
+
+/* ── Editor ── */
+function koBlnTambah(d) { if (!d.mulai || !+d.lama) return ''; return addD(plusBulan(d.mulai, (d.jenis === 'Kontrak' ? +d.training || 0 : 0) + +d.lama), -1); }
+function koF(k, l, o) { o = o || {}; var d = S.ui.ke.d, v = d[k] == null ? '' : d[k]; return '<div class="fld"><label for="ke-' + k + '">' + l + (o.w ? '<span class="req">*</span>' : '') + (o.op ? ' <span class="opt">(' + o.op + ')</span>' : '') + '</label><input class="inp" id="ke-' + k + '" data-in="' + (o.uang ? 'keuang' : 'ke') + '" data-f="' + k + '" value="' + esc(o.uang ? ribu(+v || '') : v) + '" ' + (o.a || 'maxlength="80"') + '>' + (o.h || '') + '</div>'; }
+function koSel(k, l, a) { var v = S.ui.ke.d[k]; return '<div class="fld"><label for="ke-' + k + '">' + l + '</label><select class="inp" id="ke-' + k + '" data-ch="ke' + k + '">' + a.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === v ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></div>'; }
+function pasalEditor(a, buka) {
+  return '<div class="kp">' + a.map(function (p, i) {
+    var on = i === buka; return '<div class="kpi1' + (on ? ' on' : '') + '"><button class="kph" data-a="kpbuka" data-i="' + i + '" aria-expanded="' + on + '"><span class="no">Pasal ' + (i + 1) + '</span><b>' + esc(p.j || '(tanpa judul)') + '</b>' + ic('chev-d') + '</button>' + (on ? '<div class="kpb"><div class="fld"><label for="kp-j">Judul</label><input class="inp" id="kp-j" data-in="kpj" maxlength="120" value="' + esc(p.j) + '"></div><div class="fld"><label for="kp-t">Isi</label><textarea class="inp" id="kp-t" data-in="kpt" rows="' + Math.min(22, Math.max(6, p.t.split('\n').length + 3)) + '">' + esc(p.t) + '</textarea></div><div class="kpx">' + (i ? '<button class="btn sm" data-a="kpnaik">Naikkan</button>' : '') + (i < a.length - 1 ? '<button class="btn sm" data-a="kpturun">Turunkan</button>' : '') + '<button class="btn sm dng" data-a="kphapus">' + ic('trash') + 'Hapus Pasal</button></div></div>' : '') + '</div>';
+  }).join('') + '</div><button class="btn" data-a="kptambah" style="margin-top:12px">' + ic('plus') + 'Tambah Pasal</button>';
+}
+function kodeBantu() { return '<details class="kod"><summary>Cara menulis dan kode otomatis</summary><p>Tulis tiap ayat di baris baru, diawali <code>1.</code> atau <code>a.</code>. Beri <code>**dua bintang**</code> untuk huruf tebal. Kode di bawah ini diganti otomatis sesuai isian kontrak, jadi jangan diubah ejaannya.</p><div class="kodg">' + KO_KODE.map(function (k) { return '<span><code>{{' + k[0] + '}}</code> ' + k[1] + '</span>'; }).join('') + '</div></details>'; }
+function pasalAktif() { return S.page === 'kontpl' ? S.ui.kt : S.ui.ke; }
+V.konedit = {
+  html: function () {
+    var e = S.ui.ke; if (!e) return V.konhr.html(); var d = e.d, tr = d.jenis === 'Kontrak', g = e.gaji, sat = d.tipe === 'Bulanan' ? 'per bulan' : 'per hari kerja', nm = (konNama(e.emp).nama || d.nama), ak = koBlnTambah(d);
+    return '<button class="back" data-a="kokeluar">' + ic('arrow-l') + 'Kontrak Kerja</button><div class="ph"><div><h1>' + esc(nm) + '</h1><div class="sub">' + (e.id ? 'Draf kontrak. Belum terlihat oleh karyawan.' : 'Kontrak baru. Periksa isiannya, lalu simpan.') + '</div></div></div>' +
+      (e.cat ? '<div class="banner warn" style="margin-bottom:20px">' + ic('alert-c') + '<span>Karyawan meminta perbaikan: ' + esc(e.cat) + '</span></div>' : '') +
+      '<div class="koe"><div class="card kog"><h3>Kontrak</h3><div class="grid2">' + koSel('jenis', 'Jenis', [['Kontrak', 'Kontrak baru (dengan training)'], ['Perpanjangan', 'Perpanjangan (tanpa training)']]) + koF('nomor', 'Nomor kontrak', { w: 1, a: 'maxlength="60" placeholder="mis. 052/HRD-KDE/' + ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'][+today().slice(5, 7) - 1] + '/' + today().slice(0, 4) + '"' }) + koF('tanggal', 'Tanggal kontrak', { w: 1, a: 'type="date"' }) + koF('mulai', 'Mulai bekerja', { w: 1, a: 'type="date"' }) + (tr ? koF('training', 'Lama training (bulan)', { a: 'type="number" min="0" max="12"' }) : '') + koF('lama', 'Lama kontrak (bulan)', { w: 1, a: 'type="number" min="1" max="60"' }) + '</div><p class="muted" id="ke-ak" style="margin:0">' + (ak ? 'Berakhir ' + fTglL(ak) : '') + '</p></div>' +
+      '<div class="card kog"><h3>Jabatan dan upah</h3><div class="grid2">' + koF('jabatan', 'Jabatan', { w: 1 }) + koSel('tipe', 'Tipe upah', [['Harian', 'Harian, dibayar tiap Sabtu'], ['Bulanan', 'Bulanan, dibayar tanggal 30']]) + (tr ? koF('upahT', 'Upah training ' + sat + ' (Rp)', { w: 1, uang: 1, a: 'inputmode="numeric" maxlength="13"' }) : '') + koF('upah', 'Upah kontrak ' + sat + ' (Rp)', { w: 1, uang: 1, a: 'inputmode="numeric" maxlength="13"' }) + '</div>' + (S.b.me.pay ? '<div class="banner info" style="font-size:13px">' + ic('info') + '<span>' + (g ? 'Data Gaji sekarang: ' + esc(g.tipe) + ', pokok Rp ' + ribu(g.pokok) + '. ' : 'Data Gaji karyawan ini belum diisi. ') + 'Setelah Anda tanda tangan, ' + (g ? 'kenaikan upah masuk ke Data Gaji secara otomatis. Tunjangan dan lembur tetap.' : 'upah ini masuk sebagai gaji pokok.') + '</span></div>' + (g && g.tipe !== d.tipe ? '<div class="banner warn" style="font-size:13px">' + ic('alert-c') + '<span>Tipe upah berbeda dengan Data Gaji, jadi Data Gaji tidak akan diperbarui otomatis.</span></div>' : '') : '') + '</div>' +
+      '<div class="card kog"><h3>Data karyawan</h3><div class="grid2">' + koF('nama', 'Nama lengkap', { w: 1 }) + koF('hp', 'Nomor HP', { a: 'maxlength="20" inputmode="tel"' }) + koF('tempatLahir', 'Tempat lahir') + koF('tglLahir', 'Tanggal lahir', { a: 'type="date"' }) + koF('ktp', 'Nomor KTP', { op: '16 angka', a: 'maxlength="16" inputmode="numeric" autocomplete="off"' }) + '</div>' + koF('alamat', 'Alamat', { a: 'maxlength="200"' }) + '<p class="muted" style="margin:0;font-size:13px">Yang dikosongkan ditulis “-” di kontrak.</p></div>' +
+      '<div class="card kog"><h3>Penanda tangan perusahaan</h3><div class="grid2">' + koF('p1nama', 'Nama', { w: 1 }) + koF('p1jab', 'Jabatan') + '</div></div>' +
+      '<div class="card kog"><h3>Isi kontrak</h3>' + kodeBantu() + pasalEditor(e.pasal, e.buka) + '</div></div>' +
+      '<div class="kobar">' + (e.id ? '<button class="btn dng" data-a="kohapus">Hapus Draf</button>' : '') + '<span class="tb-sp"></span><button class="btn" data-a="kosimpan">Simpan Draf</button><button class="btn pri" data-a="kolihat">Simpan dan Lihat</button></div>';
+  }
+};
+function keUbah(k, v) { var e = S.ui.ke; e.d[k] = v; e.ubah = true; if (/^(mulai|training|lama)$/.test(k)) { var a = koBlnTambah(e.d), x = $('#ke-ak'); if (x) x.textContent = a ? 'Berakhir ' + fTglL(a) : ''; } }
+INP.ke = function (el) { keUbah(el.getAttribute('data-f'), el.value); };
+INP.keuang = function (el) { var n = el.value.length - el.selectionEnd; el.value = ribu(el.value); try { var p = Math.max(0, el.value.length - n); el.setSelectionRange(p, p); } catch (e) { } keUbah(el.getAttribute('data-f'), el.value.replace(/\D/g, '')); };
+CHG.ketipe = function (el) { keUbah('tipe', el.value); rerender(); };
+CHG.kejenis = function (el) {
+  var e = S.ui.ke, v = el.value, ganti = function () { keUbah('jenis', v); e.pasal = salin(e.tpl[v]); e.isiUbah = false; e.buka = -1; rerender(); };
+  if (!e.tpl) { el.disabled = true; return api('koTpl').then(function (r) { el.disabled = false; if (!r.success) { el.value = e.d.jenis; return toast(r.message, 'bad'); } e.tpl = r.data; e.isiUbah = true; CHG.kejenis(el); }); }
+  if (!e.isiUbah) return ganti(); el.value = e.d.jenis; confirmBox('Ganti jenis kontrak?', 'Isi pasal akan diganti dengan template jenis ini. Perubahan pasal yang sudah Anda tulis akan hilang.', 'Ganti', ganti, true);
+};
+function pUbah() { var e = pasalAktif(); e.ubah = e.isiUbah = true; return e; }
+INP.kpj = function (el) { var e = pUbah(); e.pasal[e.buka].j = el.value; $$('.kpi1.on .kph b').forEach(function (b) { b.textContent = el.value || '(tanpa judul)'; }); };
+INP.kpt = function (el) { var e = pUbah(); e.pasal[e.buka].t = el.value; };
+ACT.kpbuka = function (el) { var e = pasalAktif(), i = +el.getAttribute('data-i'); e.buka = e.buka === i ? -1 : i; rerender(); };
+function pGeser(n) { var e = pUbah(), i = e.buka, x = e.pasal.splice(i, 1)[0]; e.pasal.splice(i + n, 0, x); e.buka = i + n; rerender(); }
+ACT.kpnaik = function () { pGeser(-1); }; ACT.kpturun = function () { pGeser(1); };
+ACT.kphapus = function () { var e = pasalAktif(); confirmBox('Hapus Pasal ' + (e.buka + 1) + '?', 'Pasal “' + e.pasal[e.buka].j + '” dihapus dan nomor pasal setelahnya bergeser.', 'Hapus', function () { pUbah(); e.pasal.splice(e.buka, 1); e.buka = -1; rerender(); }, true); };
+ACT.kptambah = function () { var e = pUbah(); e.pasal.push({ j: '', t: '' }); e.buka = e.pasal.length - 1; rerender(); var x = $('#kp-j'); if (x) x.focus(); };
+ACT.kokeluar = function () { var e = S.ui.ke; if (e && e.ubah) return confirmBox('Keluar tanpa menyimpan?', 'Perubahan pada draf ini belum disimpan.', 'Keluar', function () { S.ui.ke = null; go('konhr'); }, true); S.ui.ke = null; go('konhr'); };
+function koSimpan(b, lihat) {
+  var e = S.ui.ke; busy(b, true, 'Menyimpan…'); api('koSave', { id: e.id, emp: e.emp, d: e.d, pasal: e.pasal }).then(function (r) {
+    busy(b, false); if (!r.success) return toast(r.message, 'bad', 6000); e.id = r.data.id; e.ubah = false; S.fetched.ko = 0; S.b.koHr = null; if (!lihat) { rerender(); return toast('Draf disimpan.', 'ok'); }
+    S.ui.ke = null; S.ui.kb = r.data; S.ui.kbId = r.data.id; S.ui.kbDari = 'konhr'; S.ui.ttd = []; go('konbaca');
+  });
+}
+ACT.kosimpan = function (el) { koSimpan(el, false); }; ACT.kolihat = function (el) { koSimpan(el, true); };
+ACT.kohapus = function () { var e = S.ui.ke || S.ui.kb; confirmBox('Hapus draf ini?', 'Draf kontrak akan dihapus permanen.', 'Hapus', function () { api('koHapus', { id: e.id }).then(function (r) { if (!r.success) return toast(r.message, 'bad'); S.b.koHr = r.data; S.ui.ke = S.ui.kb = null; go('konhr'); toast('Draf dihapus.', 'ok'); }); }, true); };
+window.addEventListener('beforeunload', function (ev) { if (S.b && ((S.ui.ke && S.ui.ke.ubah) || (S.ui.kt && S.ui.kt.ubah))) { ev.preventDefault(); ev.returnValue = ''; } });
+
+/* ── Template ── */
+ACT.kotpl = function (el) { busy(el, true, 'Memuat…'); api('koTpl').then(function (r) { busy(el, false); if (!r.success) return toast(r.message, 'bad'); koTplBuka(r.data, 'Kontrak'); go('kontpl'); }); };
+function koTplBuka(t, j) { S.ui.kt = { t: t, j: j, pasal: j === 'kop' ? [] : salin(t[j]), kop: salin(t.kop), buka: -1, ubah: false }; }
+V.kontpl = {
+  html: function () {
+    var e = S.ui.kt; if (!e) return V.konhr.html(); var kop = e.j === 'kop';
+    return '<button class="back" data-a="ktkeluar">' + ic('arrow-l') + 'Kontrak Kerja</button><div class="ph"><div><h1>Template Kontrak</h1><div class="sub">Dipakai untuk kontrak yang dibuat setelah ini. Kontrak yang sudah ada tidak berubah.</div></div></div><div class="seg" style="margin-bottom:20px;max-width:100%;overflow:auto">' + [['Kontrak', 'Kontrak baru'], ['Perpanjangan', 'Perpanjangan'], ['kop', 'Kop surat']].map(function (x) { return '<button class="' + (x[0] === e.j ? 'on' : '') + '" data-a="kttab" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div><div class="koe"><div class="card kog">' +
+      (kop ? [['nama', 'Nama usaha'], ['alamat', 'Alamat'], ['kontak', 'Kontak'], ['p1nama', 'Nama penanda tangan perusahaan'], ['p1jab', 'Jabatan penanda tangan']].map(function (x) { return '<div class="fld"><label for="kt-' + x[0] + '">' + x[1] + '</label><input class="inp" id="kt-' + x[0] + '" data-in="ktkop" data-f="' + x[0] + '" maxlength="200" value="' + esc(e.kop[x[0]]) + '"></div>'; }).join('') + '<p class="muted" style="margin:0;font-size:13px">Logo mengikuti logo di Pengaturan.</p>' : kodeBantu() + pasalEditor(e.pasal, e.buka)) + '</div></div>' +
+      '<div class="kobar">' + (!kop && e.t.ubah[e.j] ? '<button class="btn" data-a="ktreset">Kembali ke Naskah Awal</button>' : '') + '<span class="tb-sp"></span><button class="btn pri" data-a="ktsimpan">Simpan Template</button></div>';
+  }
+};
+INP.ktkop = function (el) { var e = S.ui.kt; e.kop[el.getAttribute('data-f')] = el.value; e.ubah = true; };
+function ktAman(cb) { if (S.ui.kt.ubah) confirmBox('Tinggalkan tanpa menyimpan?', 'Perubahan template belum disimpan.', 'Tinggalkan', cb, true); else cb(); }
+ACT.kttab = function (el) { var v = el.getAttribute('data-v'); if (v === S.ui.kt.j) return; ktAman(function () { koTplBuka(S.ui.kt.t, v); rerender(); }); };
+ACT.ktkeluar = function () { ktAman(function () { S.ui.kt = null; go('konhr'); }); };
+function ktKirim(b, d, m) { busy(b, true, 'Menyimpan…'); api('koTplSave', d).then(function (r) { busy(b, false); if (!r.success) return toast(r.message, 'bad', 5000); koTplBuka(r.data, d.jenis); rerender(); toast(m, 'ok'); }); }
+ACT.ktsimpan = function (el) { var e = S.ui.kt; ktKirim(el, { jenis: e.j, pasal: e.pasal, kop: e.kop }, 'Template disimpan.'); };
+ACT.ktreset = function () { var j = S.ui.kt.j; confirmBox('Kembali ke naskah awal?', 'Semua perubahan pada template ini diganti dengan naskah kontrak awal.', 'Kembalikan', function () { ktKirim(null, { jenis: j, reset: true }, 'Template dikembalikan.'); }, true); };
+
+/* ── Dokumen ── */
+function tebal(s) { return esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'); }
+function isiPasal(t) {
+  var no = false; return t.split('\n').map(function (x) { x = x.trim(); if (!x) return '<div class="sp"></div>'; var m = /^(\d+)\.\s+(.*)$/.exec(x); if (m) { no = true; return '<div class="ay"><i>' + m[1] + '.</i><span>' + tebal(m[2]) + '</span></div>'; } m = /^([a-z])\.\s+(.*)$/.exec(x); if (m) return '<div class="ay' + (no ? ' dua' : '') + '"><i>' + m[1] + '.</i><span>' + tebal(m[2]) + '</span></div>'; return '<div>' + tebal(x) + '</div>'; }).join('');
+}
+function kertas(x) {
+  var f = x.f, idt = function (a) { return '<dl>' + a.map(function (z) { return '<dt>' + z[0] + '</dt><dd>' + esc(z[1] || '-') + '</dd>'; }).join('') + '</dl>'; }, ttd = function (j, g, n, b) { return '<div><b>' + j + '</b><div class="gb">' + (g ? '<img src="data:image/png;base64,' + g + '" alt="Tanda tangan ' + esc(n) + '">' : '') + '</div><b><u>' + esc(n) + '</u></b><div>' + esc(b || '') + '</div></div>'; };
+  return '<article class="kertas"><header>' + (S.brand.logo ? '<img src="' + S.brand.logo + '" alt="">' : '') + '<div><b>' + esc(f.kop.nama) + '</b><small>' + esc(f.kop.alamat) + '<br>' + esc(f.kop.kontak) + '</small></div></header><h2>PERJANJIAN KERJA KARYAWAN</h2><p class="ct">Nomor: ' + esc(f.nomor || '[belum diisi]') + '</p><p>Pada hari ini, <b>' + esc(f.hari) + '</b> tanggal <b>' + esc(f.tglPanjang) + '</b>, bertempat di ' + esc(f.kop.nama) + ', para pihak yang bertanda tangan di bawah ini:</p>' +
+    '<p><b>PIHAK PERTAMA</b></p>' + idt([['Nama', f.p1.nama], ['Jabatan', f.p1.jabatan]]) + '<p>Bertindak untuk dan atas nama ' + esc(f.kop.nama) + ' yang berkedudukan di ' + esc(f.kop.alamat) + '.<br>Selanjutnya disebut <b>PIHAK PERTAMA</b>.</p><p><b>PIHAK KEDUA</b></p>' + idt([['Nama', f.p2.nama], ['Tempat/Tanggal Lahir', f.p2.ttl], ['Alamat', f.p2.alamat], ['Nomor KTP', f.p2.ktp], ['Nomor HP', f.p2.hp]]) +
+    '<p>Selanjutnya disebut <b>PIHAK KEDUA</b>.<br>PIHAK PERTAMA dan PIHAK KEDUA secara bersama-sama selanjutnya disebut <b>Para Pihak</b>.</p><p>Dengan ini Para Pihak sepakat untuk mengikatkan diri dalam Perjanjian Kerja dengan syarat dan ketentuan sebagai berikut:</p>' +
+    f.pasal.map(function (p, i) { return '<h4>PASAL ' + (i + 1) + '<br>' + esc(p.j) + '</h4>' + isiPasal(p.t); }).join('') + '<div style="margin-top:24px">' + idt([['Dibuat di', f.kop.nama], ['Tanggal', f.tglPanjang], ['Rangkap 2', 'Pihak Pertama dan Pihak Kedua']]) + '</div><div class="duo">' + ttd('PIHAK PERTAMA', x.t2, f.p1.nama, f.p1.jabatan) + ttd('PIHAK KEDUA', x.t1, f.p2.nama) + '</div></article>';
+}
+SUB.konbaca = 'konhr';
+V.konbaca = {
+  html: function () {
+    var x = S.ui.kb, dari = S.ui.kbDari; SUB.konbaca = dari; var h = '<button class="back" data-a="go" data-p="' + dari + '">' + ic('arrow-l') + (dari === 'kontrak' ? 'Kontrak Saya' : 'Kontrak Kerja') + '</button>'; if (!x) return h + skel(4);
+    var hr = !!x.d && dari === 'konhr', st = x.st, gl = x.giliran, acts = '';
+    if (hr && st === 'Draf') acts = '<button class="btn" data-a="koubah">' + ic('pencil') + 'Ubah</button><button class="btn pri" data-a="kokirim"' + (x.kurang.length ? ' disabled' : '') + '>' + ic('mail') + 'Kirim ke Karyawan</button>';
+    else if (hr && st.indexOf('Menunggu') === 0) acts = '<button class="btn" data-a="kotarik">Tarik Kembali</button><button class="btn" data-a="kocetak">' + ic('download') + 'Unduh untuk Meterai</button>';
+    else if (hr && st === 'Selesai') acts = '<button class="btn" data-a="kocetak">' + ic('download') + 'Unduh untuk Meterai</button><button class="btn pri" data-a="konfile" data-id="' + x.kon + '">' + ic('pdf') + 'Unduh Kontrak</button>';
+    return h + '<div class="ph"><div><h1>' + esc(x.f.p2.nama) + '</h1><div class="sub"><span class="pill ' + KO_ST[st] + '">' + st + '</span> ' + esc(x.f.nomor || '') + '</div></div><div class="acts">' + acts + '</div></div>' +
+      (st === 'Draf' && x.kurang.length ? '<div class="banner warn" style="margin-bottom:20px">' + ic('alert-c') + '<span>Belum bisa dikirim. Lengkapi dulu: ' + esc(x.kurang.join(', ')) + '.</span></div>' : '') +
+      (gl ? '<div class="banner info" style="margin-bottom:20px">' + ic('info') + '<span>Baca seluruh isinya. Tempat tanda tangan ada di bagian paling bawah.</span></div>' : '') +
+      (x.gajiInfo ? '<div class="banner ok" style="margin-bottom:20px;align-items:flex-start">' + ic('check-c') + '<span>Kontrak selesai. ' + x.gajiInfo.map(esc).join('<br>') + '</span></div>' : '') + kertas(x) +
+      (x.b1 || x.b2 ? '<div class="card kobk"><b>Catatan tanda tangan</b>' + [[x.b1, 'Karyawan'], [x.b2, 'Perusahaan']].map(function (z) { return z[0] ? '<div>' + z[1] + ': ' + esc(z[0].nama) + ' · ' + esc(z[0].email) + ' · ' + fTgl(z[0].waktu.slice(0, 10)) + ' ' + z[0].waktu.slice(11, 16) + ' WIB</div>' : ''; }).join('') + '<small>Kode dokumen ' + esc(x.kode) + '</small></div>' : '') +
+      (gl ? '<div class="card kott"><h3>Tanda tangan Anda</h3><p class="muted" style="margin:4px 0 12px">Tulis dengan jari atau mouse di kotak ini.</p><div class="kpad"><canvas id="ttd" aria-label="Bidang tanda tangan"></canvas><button class="btn sm" data-a="ttdulang">Ulangi</button></div><label class="kck"><input type="checkbox" id="ttd-ok"' + (S.ui.ttdOk ? ' checked' : '') + ' data-ch="ttdok"><span>Saya, <b>' + esc(gl === 'karyawan' ? x.f.p2.nama : x.f.p1.nama) + '</b>, sudah membaca dan menyetujui seluruh isi kontrak ini. Tanda tangan ini saya buat sendiri.</span></label><div class="kpx">' + (gl === 'karyawan' ? '<button class="btn" data-a="kotolak">Minta Perbaikan</button>' : '') + '<button class="btn pri" data-a="kottd">' + ic('check') + 'Tanda Tangani Kontrak</button></div></div>' : '');
+  },
+  mount: function () { if ($('#ttd')) padPasang($('#ttd')); },
+  load: function () { if (S.ui.kb && S.ui.kb.id === S.ui.kbId) return; var id = S.ui.kbId; S.ui.ttdOk = false; api('koGet', { id: id }).then(function (r) { if (S.ui.kbId !== id) return; if (!r.success) { toast(r.message, 'bad', 5000); if (S.page === 'konbaca') go(S.ui.kbDari); return; } S.ui.kb = r.data; if (S.page === 'konbaca') rerender(); }); }
+};
+ACT.koubah = function () { var x = S.ui.kb; S.ui.ke = { id: x.id, emp: x.emp, d: salin(x.d), pasal: salin(x.pasal), tpl: null, gaji: x.gaji || null, ubah: false, isiUbah: true, buka: -1, cat: x.cat }; if (x.gaji === undefined && S.b.me.pay) api('koGet', { id: x.id }).then(function (r) { if (r.success && S.ui.ke && S.ui.ke.id === x.id) { S.ui.ke.gaji = r.data.gaji; if (S.page === 'konedit') rerender(); } }); go('konedit'); };
+function koGanti(d) { S.ui.kb = d; S.fetched.ko = 0; S.b.koHr = null; render(); window.scrollTo(0, 0); }
+ACT.kokirim = function () { var x = S.ui.kb; confirmBox('Kirim ke ' + x.f.p2.nama + '?', 'Isi kontrak terkunci setelah dikirim. Karyawan mendapat email untuk membaca dan menandatanganinya.', 'Kirim', function () { var b = $('[data-a=kokirim]'); busy(b, true, 'Mengirim…'); api('koKirim', { id: x.id }).then(function (r) { busy(b, false); if (!r.success) return toast(r.message, 'bad', 7000); koGanti(r.data); toast(r.data.email ? 'Kontrak dikirim. Karyawan sudah diberi tahu lewat email.' : 'Kontrak dikirim, tetapi emailnya gagal. Beri tahu karyawan secara langsung.', r.data.email ? 'ok' : 'bad', 5000); }); }); };
+ACT.kotarik = function () { var x = S.ui.kb, l = x.st === 'Menunggu HRD'; confirmBox('Tarik kembali kontrak ini?', 'Kontrak kembali menjadi draf agar bisa diubah.' + (l ? ' Tanda tangan karyawan dihapus, jadi ia perlu menandatangani lagi.' : ''), 'Tarik Kembali', function () { api('koTarik', { id: x.id }).then(function (r) { if (!r.success) return toast(r.message, 'bad'); if (l) koKurangi('hrd'); koGanti(r.data); toast('Kontrak kembali menjadi draf.', 'ok'); }); }, true); };
+ACT.kocetak = function (el) { busy(el, true, 'Menyiapkan…'); api('koCetak', { id: el.getAttribute('data-id') || S.ui.kb.id }).then(function (r) { busy(el, false); if (!r.success) return toast(r.message, 'bad', 5000); dlB64(r.data.name, r.data.mime, r.data.b64); toast('PDF tanpa tanda tangan sudah diunduh. Cetak, tempel meterai, lalu tanda tangani.', 'ok', 5000); }); };
+ACT.kotolak = function () { modal(mHead('Minta perbaikan') + '<form id="f-kotolak" novalidate><div class="mb"><div class="fld"><label for="kt-c">Bagian mana yang perlu diperbaiki?</label><textarea class="inp" id="kt-c" maxlength="500" placeholder="mis. Alamat saya salah, seharusnya RT 002"></textarea></div></div><div class="mf"><button type="button" class="btn" data-a="mclose">Batal</button><button class="btn pri" type="submit">Kirim ke HRD</button></div></form>'); };
+FORMS['f-kotolak'] = function (f) { var b = $('button[type=submit]', f), c = $('#kt-c').value.trim(); if (c.length < 5) return toast('Tuliskan bagian yang perlu diperbaiki.', 'bad'); busy(b, true, 'Mengirim…'); api('koTolak', { id: S.ui.kb.id, cat: c }).then(function (r) { busy(b, false); if (!r.success) return toast(r.message, 'bad'); closeModal(); koKurangi('saya'); if (S.b.konSaya) S.b.konSaya.tunggu = r.data.items; S.fetched.kon = 0; S.ui.kb = null; go('kontrak'); toast('Permintaan dikirim ke HRD.', 'ok'); }); };
+
+/* ── Bidang tanda tangan. Goresan disimpan sebagai titik agar tidak hilang saat layar diputar. ── */
+function padGaris(c, a, sk, tb) { c.lineCap = c.lineJoin = 'round'; c.strokeStyle = c.fillStyle = '#0B1F4B'; c.lineWidth = tb; a.forEach(function (g) { var p = g.map(sk); c.beginPath(); if (p.length === 1) { c.arc(p[0][0], p[0][1], tb / 2, 0, 7); c.fill(); return; } c.moveTo(p[0][0], p[0][1]); for (var i = 1; i < p.length - 1; i++) c.quadraticCurveTo(p[i][0], p[i][1], (p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2); c.lineTo(p[p.length - 1][0], p[p.length - 1][1]); c.stroke(); }); }
+function padPasang(cv) {
+  var r = cv.getBoundingClientRect(), dp = Math.min(window.devicePixelRatio || 1, 2), c = cv.getContext('2d'), kini = null; cv.width = Math.round(r.width * dp); cv.height = Math.round(r.height * dp);
+  var gb = function () { c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height); c.setTransform(dp, 0, 0, dp, 0, 0); padGaris(c, S.ui.ttd, function (p) { return p; }, 2.6); }, tt = function (e) { var q = cv.getBoundingClientRect(); return [Math.round((e.clientX - q.left) * 10) / 10, Math.round((e.clientY - q.top) * 10) / 10]; };
+  cv.onpointerdown = function (e) { if (kini) return; e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (x) { } kini = [tt(e)]; kini.id = e.pointerId; S.ui.ttd.push(kini); gb(); };
+  cv.onpointermove = function (e) { if (!kini || e.pointerId !== kini.id) return; var p = tt(e), l = kini[kini.length - 1]; if (Math.abs(p[0] - l[0]) + Math.abs(p[1] - l[1]) < 1.5) return; kini.push(p); gb(); };
+  cv.onpointerup = cv.onpointercancel = function (e) { if (kini && e.pointerId === kini.id) kini = null; }; gb();
+}
+function padPng() {
+  var a = S.ui.ttd || [], x = [], y = [], pj = 0; a.forEach(function (g) { g.forEach(function (p, i) { x.push(p[0]); y.push(p[1]); if (i) pj += Math.abs(p[0] - g[i - 1][0]) + Math.abs(p[1] - g[i - 1][1]); }); }); if (pj < 60) return '';
+  var x0 = Math.min.apply(null, x) - 5, y0 = Math.min.apply(null, y) - 5, w = Math.max.apply(null, x) + 5 - x0, h = Math.max.apply(null, y) + 5 - y0, s = Math.min(460 / w, 190 / h, 2), o = document.createElement('canvas'), hs = '';
+  for (var k = 0; k < 6; k++, s *= .78) { o.width = Math.ceil(w * s); o.height = Math.ceil(h * s); padGaris(o.getContext('2d'), a, function (p) { return [(p[0] - x0) * s, (p[1] - y0) * s]; }, Math.max(1.6, 2.6 * s)); hs = o.toDataURL('image/png').split(',')[1]; if (hs.length < 40000) break; }
+  return hs;
+}
+ACT.ttdulang = function () { S.ui.ttd = []; padPasang($('#ttd')); };
+CHG.ttdok = function (el) { S.ui.ttdOk = el.checked; };
+ACT.kottd = function (el) {
+  var x = S.ui.kb, g = padPng(); if (!g) return toast('Tanda tangan masih kosong atau terlalu pendek.', 'bad'); if (!S.ui.ttdOk) return toast('Centang pernyataan persetujuan terlebih dahulu.', 'bad');
+  var hrd = x.giliran === 'hrd'; busy(el, true, hrd ? 'Menyelesaikan kontrak…' : 'Menyimpan…');
+  api('koTtd', { id: x.id, ttd: g, setuju: true, kode: x.kode }).then(function (r) {
+    busy(el, false); if (!r.success) return toast(r.message, 'bad', 6000); S.ui.ttd = []; S.ui.ttdOk = false;
+    if (!hrd) { koKurangi('saya'); S.b.konSaya = null; S.fetched.kon = 0; koGanti(r.data); return toast('Terima kasih. Kontrak diteruskan ke HRD untuk ditandatangani.', 'ok', 5000); }
+    koKurangi('hrd'); var k = r.data.kontrak; (S.b.karyawan || []).forEach(function (z) { if (z.id === k.emp) z.kon = k.info; }); if (S.b.dashTeam) S.b.dashTeam.kontrak = k.segera; if (S.b.me.pay && V.payroll) { S.b.pay = null; Object.keys(S.fetched).forEach(function (q) { if (/^pay/.test(q)) S.fetched[q] = 0; }); } koGanti(r.data); toast('Kontrak selesai ditandatangani.', 'ok');
+  });
+};
+/* ── Versi bermeterai: hasil pindaian, disimpan di samping kontrak online ── */
+ACT.konmat = function (el) { showLampiran(el.getAttribute('data-id'), 'kontrakFile', 'mat'); };
+ACT.konmatup = function (el) { S.ui.kf2 = null; modal(mHead('Unggah versi bermeterai') + '<form id="f-konmat" data-id="' + el.getAttribute('data-id') + '" novalidate><div class="mb"><div class="fld"><label for="km-f">Hasil pindaian <span class="opt">(PDF/JPG/PNG, maks 5 MB)</span></label><input class="inp" type="file" id="km-f" data-ch="knfile" accept="application/pdf,image/jpeg,image/png" style="padding-top:9px"></div><p class="muted" style="font-size:13px">Disimpan di samping kontrak yang ditandatangani online, tidak menggantikannya.</p></div><div class="mf"><button type="button" class="btn" data-a="konbalik">Batal</button><button class="btn pri" type="submit">Unggah</button></div></form>'); };
+FORMS['f-konmat'] = function (f) { var b = $('button[type=submit]', f); if (!S.ui.kf2) return toast('Pilih file terlebih dahulu.', 'bad'); busy(b, true, 'Mengunggah…'); Promise.resolve(S.ui.kf2).then(function (x) { if (!x) { busy(b, false); return; } return api('koMeterai', { id: f.getAttribute('data-id'), file: x }).then(function (r) { busy(b, false); if (!r.success) return toast(r.message, 'bad', 5000); konPasang(r.data); toast('Versi bermeterai disimpan.', 'ok'); }); }); };
 
 /* ═════════ AKSI (delegasi klik) ═════════ */
 function closePops() { $$('.pop').forEach(function (p) { p.classList.add('hidden'); }); }
@@ -1190,7 +1373,6 @@ document.addEventListener('submit', function (e) {
 });
 var wasM = isMobile();
 window.addEventListener('resize', deb(function () { var m = isMobile(); if (m !== wasM) { wasM = m; if (S.b) rerender(); } }, 150));
-window.addEventListener('beforeunload', function () { });
 
 /* ═════════ INISIALISASI ═════════ */
 (function init() {
