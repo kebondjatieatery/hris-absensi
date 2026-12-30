@@ -117,13 +117,23 @@ function brandLogo(sz) { return S.brand.logo ? '<img src="' + S.brand.logo + '" 
 
 /* ═════════ LOGIN / DENIED ═════════ */
 var ACT0 = {};
-function showView(v) { ['splash', 'view-login', 'view-app'].forEach(function (id) { var e = document.getElementById(id); if (e) e.classList.toggle('hidden', id !== v); }); }
+function showView(v) { ['splash', 'view-login', 'view-app'].forEach(function (id) { var e = document.getElementById(id); if (e) e.classList.toggle('hidden', id !== v); }); $('#latar').classList.toggle('hidden', v === 'view-app'); }
+/* Latar halaman login: cahaya lembut + daun jati melayang. Hanya transform/opacity agar ringan di HP. */
+function buatLatar() {
+  var d = '<path d="M20 2C9 9 4 20 7 31c1 5 5 9 11 11l2 14 2-14c6-2 10-6 11-11C36 20 31 9 20 2z"/><path class="u" d="M20 6v36M20 16l-8-4M20 16l8-4M20 24l-10-4M20 24l10-4M20 32l-9-4M20 32l9-4"/>';
+  // [posisi kiri %, ukuran px, blur px, lama jatuh dtk, mulai dtk, warna]
+  var a = [[4, 58, 0, 21, -3, 'h'], [14, 34, 2, 27, -15, 'e'], [24, 92, 7, 17, -9, 'h'], [36, 28, 1, 30, -22, 'h'], [50, 40, 3, 25, -6, 'e'], [63, 30, 1, 29, -18, 'h'], [74, 100, 8, 16, -12, 'e'], [84, 44, 1, 23, -1, 'h'], [94, 62, 3, 20, -14, 'h']];
+  $('#latar').innerHTML = '<i class="ch c1"></i><i class="ch c2"></i><i class="ch c3"></i>' + a.map(function (x, i) { return '<span class="dn ' + x[5] + (i % 2 ? ' m' : '') + '" style="left:' + x[0] + '%;width:' + x[1] + 'px;filter:blur(' + x[2] + 'px);animation-duration:' + x[3] + 's;animation-delay:' + x[4] + 's"><svg viewBox="0 0 40 58" style="animation-duration:' + (x[3] / 3.5).toFixed(1) + 's">' + d + '</svg></span>'; }).join('');
+}
+/* Logo tampil dari buram ke tajam, lalu disapu kilau. */
+function logoHidup(gerak) { return '<div class="lg' + (gerak ? ' muncul' : '') + '">' + brandLogo() + (S.brand.logo ? '' : '<span>' + esc(S.brand.nama) + '</span>') + '</div>'; }
+function isiSplash() { $('#splash').innerHTML = logoHidup(true) + '<div class="titik"><i></i><i></i><i></i></div><div class="muted">Memuat aplikasi…</div>'; }
 /* Alamat login ditandatangani server dan berlaku 6 jam; diperbarui bila halaman lama terbuka. */
 function siapkanLogin() {
   if (L.url && Date.now() - L.t < 5 * 3600000) return Promise.resolve(true);
   if (!L.muat) L.muat = api('init').then(function (r) {
     L.muat = null; if (!r.success) { L.galat = r.message; return false; }
-    L.galat = ''; L.url = r.data.loginUrl; L.t = Date.now(); L.setup = r.data.setup; S.brand.nama = r.data.nama; S.brand.logo = r.data.logo; lsSet('hris_nama', r.data.nama); return true;
+    L.galat = ''; L.url = r.data.loginUrl; L.t = Date.now(); L.setup = r.data.setup; S.brand.nama = r.data.nama; S.brand.logo = r.data.logo; lsSet('hris_nama', r.data.nama); lsSet('hris_logo', r.data.logo || ''); return true;
   });
   return L.muat;
 }
@@ -137,9 +147,10 @@ ACT0.glogin = function (el) {
 };
 function viewLogin(msg) {
   var b = S.brand, setup = L.setup;
-  if (!L.url && !setup && !L.galat) siapkanLogin().then(function () { if (!S.b && !$('#view-login').classList.contains('hidden') && $('#btn-g')) viewLogin(msg || L.galat); });
-  $('#view-login').innerHTML = '<div class="center-view"><div class="auth-card login">' +
-    '<div class="brand-row">' + brandLogo() + (S.brand.logo ? '' : '<span>' + esc(b.nama) + '</span>') + '</div>' +
+  if (!L.url && !setup && !L.galat) { var awal = b.nama + b.logo; siapkanLogin().then(function () { if (!S.b && !$('#view-login').classList.contains('hidden') && $('#btn-g') && !(L.url && awal === S.brand.nama + S.brand.logo)) viewLogin(msg || L.galat); }); }
+  var baru = !L.tampil, logoBaru = baru || L.logo !== b.logo; L.tampil = 1; L.logo = b.logo;       // animasi masuk hanya sekali, tidak diulang saat data tiba
+  $('#view-login').innerHTML = '<div class="center-view' + (baru ? ' masuk' : '') + '"><div class="auth-card login">' +
+    '<div class="brand-row">' + logoHidup(logoBaru) + '</div>' +
     '<h1>Selamat Datang</h1><div class="sub">Sistem Absensi &amp; Cuti Karyawan</div>' +
     '<p style="margin:10px 0 28px">Silakan masuk menggunakan akun Google (Gmail) yang terdaftar di perusahaan.</p>' +
     (setup ? '<div class="banner bad" style="margin-bottom:16px;text-align:left">' + ic('alert-c') + '<span>Aplikasi belum disiapkan. Jalankan setupAppEnvironment() di editor Apps Script.</span></div>' : '') +
@@ -302,15 +313,28 @@ function heroHtml() {
   if (h.jm && h.jp) { st = 'Selesai'; icn = 'check-c'; lbl = 'SELESAI'; cls = ' done'; act = ' disabled'; note = 'Terima kasih, absensi hari ini sudah lengkap.'; }
   else if (h.jm) { st = h.st; icn = 'logout'; lbl = 'CHECK OUT'; cls = ' out'; act = ' data-a="checkout"'; note = h.ket || ''; }
   else if (!h.kerja) { st = 'Libur'; icn = 'cal'; lbl = 'LIBUR'; cls = ' done'; act = ' disabled'; note = h.libur || 'Hari ini bukan hari kerja.'; }
+  else if (h.st === 'Libur') { st = 'Libur'; icn = 'cal'; lbl = 'LIBUR'; cls = ' done'; act = ' disabled'; note = liburHrd() ? 'Hari ini Anda diatur Libur oleh HRD.' : 'Selamat beristirahat. Check-in dan check-out nonaktif hari ini.'; }
   else if (h.st) { st = h.st; icn = 'cal-ok'; lbl = h.st.toUpperCase(); cls = ' done'; act = ' disabled'; note = 'Anda berstatus ' + h.st + ' hari ini.'; }
   else { st = 'Belum Absen'; note = h.libur ? 'Hari libur: ' + h.libur + '. Check-in tetap bisa jika Anda masuk.' : c.lokasiAktif ? 'Lokasi Anda akan diverifikasi saat check-in.' : 'Tekan tombol untuk mencatat kehadiran.'; }
   var n = jNow();
   return '<div class="hero" data-hero><div class="top"><div><h3>Absensi Hari Ini</h3><div class="hrs">' + esc(jamInfo()) + '</div></div>' + pill(st) + '</div>' +
     '<div class="lbl2" id="dte" style="margin-top:18px">' + (HARI[dow(n.d)] + ', ' + fTglL(n.d)).toUpperCase() + '</div><div class="clock" id="clk" style="margin-top:6px">' + n.t + '</div>' +
     '<div class="ring"><button class="ci' + cls + '"' + act + ' aria-label="' + lbl + '">' + ic(icn) + '<span>' + lbl + '</span></button></div>' +
-    '<div class="ft"><span>Masuk <b>' + (h.jm ? h.jm.slice(0, 5) : '--:--') + '</b></span><span>Pulang <b>' + (h.jp ? h.jp.slice(0, 5) : '--:--') + '</b></span></div>' + (note ? '<div class="note">' + esc(note) + '</div>' : '') + '</div>';
+    '<div class="ft"><span>Masuk <b>' + (h.jm ? h.jm.slice(0, 5) : '--:--') + '</b></span><span>Pulang <b>' + (h.jp ? h.jp.slice(0, 5) : '--:--') + '</b></span></div>' + (note ? '<div class="note">' + esc(note) + '</div>' : '') + tombolLibur('btn lbr') + '</div>';
 }
-function paintHero() { $$('[data-hero]').forEach(function (e) { e.outerHTML = heroHtml(); }); }
+function liburHrd() { return /^Koreksi/.test(S.b.hari.ket || ''); }
+/* tombol Libur / Batalkan Libur; kosong bila tidak berlaku */
+function tombolLibur(cls) {
+  var h = S.b.hari, c = S.b.cfg; if (!isEmp() || !c.modeShift || !c.liburMinggu) return '';
+  if (h.st === 'Libur') return liburHrd() ? '' : '<button class="' + cls + '" data-a="liburbatal">Batalkan Libur</button>';
+  return h.jm || h.st ? '' : '<button class="' + cls + '" data-a="libur">' + ic('cal') + 'Saya Libur Hari Ini</button>';
+}
+/* kartu ringkas di menu Absensi */
+function barHari() {
+  if (!isEmp()) return ''; var h = S.b.hari, st = h.st || (h.kerja ? 'Belum Absen' : 'Libur'), off = !!h.st || !h.kerja, l = tombolLibur('btn');
+  return '<div class="card hbar" data-hbar><div class="i"><div><b>Hari ini</b><div class="muted" style="font-size:13px">' + (h.jm ? 'Masuk ' + h.jm.slice(0, 5) + (h.jp ? ' · Pulang ' + h.jp.slice(0, 5) : '') + (h.sf ? ' · ' + h.sf : '') : fTgl(h.tgl || today(), true)) + '</div></div>' + pill(st) + '</div><div class="b"><button class="btn pri" data-a="checkin"' + (off ? ' disabled' : '') + '>' + ic('login') + 'Check In</button><button class="btn" data-a="checkout"' + (h.jm && !h.jp ? '' : ' disabled') + '>' + ic('logout') + 'Check Out</button>' + l + '</div></div>';
+}
+function paintHero() { $$('[data-hbar]').forEach(function (e) { e.outerHTML = barHari(); }); $$('[data-hero]').forEach(function (e) { e.outerHTML = heroHtml(); }); }
 function getPos() {
   return new Promise(function (ok, no) {
     if (!navigator.geolocation) return no('Browser tidak mendukung lokasi.');
@@ -328,14 +352,29 @@ function doCheck(kind, sf) {
       if (!r.success) { S.b.hari = prev; paintHero(); return toast(r.message, 'bad', 5000); }
       S.b.hari = r.data.hari; paintHero();
       toast(kind === 'in' ? (r.data.hari.st === 'Terlambat' ? 'Check-in tercatat: Terlambat.' : 'Check-in berhasil. Selamat bekerja!') : 'Check-out berhasil. Sampai jumpa!', kind === 'in' && r.data.hari.st === 'Terlambat' ? 'warn' : 'ok');
-      S.abs = {}; S.fetched.dm = 0; S.fetched.dt = 0;
-      api('dashMe').then(function (x) { if (x.success) { S.b.dashMe = x.data; if (S.page === 'dash') rerender(); } });
-      if (isApr()) { api('dashTeam').then(function (x) { if (x.success) { S.b.dashTeam = x.data; if (S.page === 'dash') rerender(); } }); }
+      segarkanAbsen();
     });
   };
   if (S.b.cfg.lokasiAktif) { toast('Mengambil lokasi…'); getPos().then(function (p) { go2({ lat: p.latitude, lng: p.longitude, acc: p.accuracy }); }, function (m) { S.busyCk = 0; toast(m, 'bad', 5000); }); }
   else go2({});
 }
+
+function segarkanAbsen() {
+  S.abs = {}; S.tim = {}; S.rk = {}; S.fetched.dm = 0; S.fetched.dt = 0; if (S.page === 'absensi') V.absensi.load();
+  api('dashMe').then(function (x) { if (x.success && S.b) { S.b.dashMe = x.data; if (S.page === 'dash') rerender(); } });
+  if (isApr()) api('dashTeam').then(function (x) { if (x.success && S.b) { S.b.dashTeam = x.data; if (S.page === 'dash') rerender(); } });
+}
+function pilihLibur(aksi, yakin) {
+  if (S.busyCk) return; S.busyCk = 1; var prev = JSON.parse(JSON.stringify(S.b.hari)), h = S.b.hari; h.st = aksi === 'libur' ? 'Libur' : ''; h.ket = ''; paintHero();   // optimistik
+  api(aksi, { yakin: !!yakin }).then(function (r) {
+    S.busyCk = 0; if (!S.b) return; if (!r.success || r.data.konfirm) { S.b.hari = prev; paintHero(); }
+    if (!r.success) return toast(r.message, 'bad', 7000);
+    if (r.data.konfirm) return confirmBox('Tetap pilih Libur hari ini?', r.data.konfirm, 'Ya, Libur Hari Ini', function () { pilihLibur(aksi, true); });
+    S.b.hari = r.data.hari; paintHero(); toast(aksi === 'libur' ? 'Hari ini tercatat Libur.' : 'Libur dibatalkan. Anda bisa check-in.', 'ok'); segarkanAbsen();
+  });
+}
+ACT0.libur = function () { confirmBox('Hari ini libur?', 'Hari ini dicatat sebagai libur mingguan Anda. Check-in dan check-out akan nonaktif. Bila ternyata masuk, tekan Batalkan Libur.', 'Ya, Saya Libur', function () { pilihLibur('libur'); }); };
+ACT0.liburbatal = function () { pilihLibur('liburBatal'); };
 
 /* ═════════ DASHBOARD ═════════ */
 function dashHeader(sub, acts) { var m = S.b.me; return '<div class="ph"><div><h1>' + sub.t + '</h1><div class="sub">' + sub.s + '</div></div><div class="acts">' + (acts || '') + '</div></div>'; }
@@ -372,7 +411,7 @@ function teamDash() {
   return dashHeader({ t: 'Dashboard Kehadiran', s: fTgl(d.tgl, true) + ' · ' + tot + ' karyawan dalam cakupan Anda' }, '<span class="live"><i></i>Realtime · ' + t.t.slice(0, 5) + '</span><button class="btn sm" data-a="refresh" aria-label="Segarkan data">' + ic('refresh') + 'Segarkan</button>') +
     (!d.kerja ? '<div class="banner info" style="margin-bottom:20px">' + ic('info') + '<span>Hari ini ' + (d.libur ? 'libur: ' + esc(d.libur) : 'bukan hari kerja') + '. Karyawan yang tidak masuk tidak dihitung absen.</span></div>' : '') +
     '<div class="g5">' + kpiCard('', 'user', 'Hadir', k.hadir, 'dari ' + tot + ' karyawan', true) + kpiCard('late', 'clock', 'Terlambat', k.terlambat, d.shift ? 'lewat ' + d.toleransi + ' mnt dari jam shift' : 'setelah ' + esc(d.jamMasuk) + ' + ' + d.toleransi + ' mnt') +
-    kpiCard('izin', 'file', 'Izin / Sakit', k.izin, 'hari ini') + kpiCard('cuti', 'cal-x', 'Cuti', k.cuti, 'hari ini') + kpiCard('off', 'user-off', 'Belum Absen', k.belum, d.kerja ? (d.shift ? 'atau libur bergilir' : 'belum check-in') : '-') + '</div>' +
+    kpiCard('izin', 'file', 'Izin / Sakit', k.izin, 'hari ini') + kpiCard('cuti', 'cal-x', 'Cuti', k.cuti, 'hari ini') + kpiCard('off', 'user-off', 'Belum Absen', k.belum, d.kerja ? (d.shift ? (k.libur ? k.libur + ' orang libur' : 'atau libur bergilir') : 'belum check-in') : '-') + '</div>' +
     (d.shift ? '<div class="card shbar">' + d.shift.map(function (x) { return '<div><span><b>' + x.k + '</b><small class="muted">' + shiftJam(x) + '</small></span><strong>' + x.n + '</strong></div>'; }).join('') + '</div>' : '') +
     dashKontrak(d.kontrak) +
     '<div class="g2" style="margin-bottom:24px"><div class="card"><div class="chead"><div><h3>Kehadiran Harian</h3><div class="cap muted">Rata-rata ' + d.avg + ' orang/hari bulan ini</div></div></div><div style="height:230px;margin-top:12px"><canvas id="ch-daily" aria-label="Grafik kehadiran harian" role="img"></canvas></div></div>' +
@@ -404,7 +443,7 @@ function absTab() { return isApr() && isEmp() ? (S.ui.absTab || 'saya') : (isEmp
 V.absensi = {
   html: function () {
     var tab = absTab(), seg = isApr() && isEmp() ? '<div class="seg" style="margin-bottom:20px"><button class="' + (tab === 'saya' ? 'on' : '') + '" data-a="atab" data-v="saya">Absensi Saya</button><button class="' + (tab === 'tim' ? 'on' : '') + '" data-a="atab" data-v="tim">Absensi Tim</button></div>' : '';
-    return seg + (tab === 'saya' ? absSaya() : absTim());
+    return seg + (tab === 'saya' ? barHari() + absSaya() : absTim());
   },
   load: function () {
     if (absTab() === 'saya') { var m = S.ui.absMonth || today().slice(0, 7); if (!S.abs[m]) api('absensi', { month: m }).then(function (r) { if (r.success) { S.abs[m] = r.data; if (S.page === 'absensi') rerender(); } }); }
@@ -911,7 +950,7 @@ function revisiForm(emp, t, asal) {
   var r = S.tim[t].rows.filter(function (x) { return x.id === emp; })[0]; if (!r) return toast('Karyawan nonaktif tidak bisa direvisi dari sini.', 'bad');
   var hd = !r.st || ['Hadir', 'Terlambat', 'Tidak Hadir', 'Belum Absen', 'Libur'].indexOf(r.st) >= 0, sr = /^Koreksi \(surat dokter\)/.test(r.ket), pilih = hd ? 'Hadir' : r.st === 'Sakit' ? 'Sakit+' : r.st, ada = !!r.ket || !!r.jm, sh = S.b.cfg.modeShift ? S.b.cfg.shifts : [];
   modal(mHead('Revisi absen') + '<form id="f-rev" data-id="' + emp + '" data-t="' + t + '" data-asal="' + (asal || '') + '" style="display:flex;flex-direction:column;min-height:0"><div class="mb" style="display:grid;gap:14px"><p><b>' + esc(r.nama) + '</b> · ' + fTgl(t, true) + '<br><span class="muted">Tercatat: ' + esc(r.st === 'Sakit' && sr ? 'Sakit, ada surat dokter' : r.st) + (r.jm ? ', ' + r.jm + (r.jp ? '–' + r.jp : '') : '') + '</span></p>' +
-    '<div class="fld"><label for="rv-s">Ubah menjadi</label><select class="inp" id="rv-s" data-ch="rvs">' + [['Hadir', 'Hadir'], ['Sakit+', 'Sakit, ada surat dokter'], ['Sakit', 'Sakit, tanpa surat dokter'], ['Cuti', 'Cuti'], ['Izin', 'Izin']].concat(ada ? [['Kosong', 'Kosongkan catatan hari ini']] : []).map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === pilih ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select><span class="muted" style="font-size:12px">Revisi ini tidak mengubah sisa cuti karyawan.</span></div>' +
+    '<div class="fld"><label for="rv-s">Ubah menjadi</label><select class="inp" id="rv-s" data-ch="rvs">' + [['Hadir', 'Hadir'], ['Sakit+', 'Sakit, ada surat dokter'], ['Sakit', 'Sakit, tanpa surat dokter'], ['Cuti', 'Cuti'], ['Izin', 'Izin'], ['Libur', 'Libur']].concat(ada ? [['Kosong', 'Kosongkan catatan hari ini']] : []).map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === pilih ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select><span class="muted" style="font-size:12px">Revisi ini tidak mengubah sisa cuti karyawan.</span></div>' +
     '<div id="rv-jam" style="display:' + (pilih === 'Hadir' ? 'grid' : 'none') + ';gap:14px">' + (sh.length ? '<div class="fld"><label for="rv-f">Shift</label><select class="inp" id="rv-f"><option value="">Pilih shift…</option>' + sh.map(function (x) { return '<option value="' + x.k + '"' + (x.k === r.sf ? ' selected' : '') + '>' + x.k + (x.m ? ' (' + x.m + '–' + x.p + ')' : '') + '</option>'; }).join('') + '</select></div>' : '') +
     '<div class="grid2"><div class="fld"><label for="rv-m">Jam masuk</label><input class="inp" type="time" id="rv-m" value="' + (r.jm || '') + '"></div><div class="fld"><label for="rv-p">Jam pulang</label><input class="inp" type="time" id="rv-p" value="' + (r.jp || '') + '"></div></div></div>' +
     '<div class="fld"><label for="rv-a">Alasan<span class="req">*</span></label><input class="inp" id="rv-a" maxlength="150" placeholder="mis. Lupa check-in, dikonfirmasi atasan"></div></div><div class="mf"><button type="button" class="btn" data-a="mclose">Batal</button><button class="btn pri" type="submit">Simpan Revisi</button></div></form>');
@@ -1046,7 +1085,7 @@ ACT.kondel = function (el) { var id = el.getAttribute('data-id'), x = S.ui.kon.i
 function closePops() { $$('.pop').forEach(function (p) { p.classList.add('hidden'); }); }
 function togglePop(id, html) { var p = document.getElementById(id), was = !p.classList.contains('hidden'); closePops(); if (!was) { if (html != null) p.innerHTML = html; p.classList.remove('hidden'); } }
 ACT.go = function (el) { var p = el.getAttribute('data-p'); closePops(); if (p === 'cutiForm' && !S.ui.cf) S.ui.cf = null; if (p === 'cutiForm' && S.ui.cf === null) S.ui.cf = { jenis: 'Cuti Tahunan', mulai: '', selesai: '', alasan: '', file: null }; go(p); };
-ACT.glogin = ACT0.glogin; ACT.mclose = closeModal; ACT.theme = toggleTheme; ACT.logout = logout; ACT.hubhr = hubHR; ACT.emg = emgModal;
+ACT.glogin = ACT0.glogin; ACT.libur = ACT0.libur; ACT.liburbatal = ACT0.liburbatal; ACT.mclose = closeModal; ACT.theme = toggleTheme; ACT.logout = logout; ACT.hubhr = hubHR; ACT.emg = emgModal;
 ACT.relogin = function () { L.galat = ''; viewLogin(); };
 ACT.refresh = function (el) { S.fetched.dt = 0; S.fetched.ib = 0; busy(el, true, 'Memuat…'); Promise.all([api('dashTeam'), api('inbox')]).then(function (r) { busy(el, false); if (r[0].success) S.b.dashTeam = r[0].data; if (r[1].success) S.b.inbox = r[1].data; markNav(); if (S.page === 'dash') rerender(); toast('Data diperbarui.', 'ok', 1500); }); };
 ACT.dtab = function (el) { S.ui.dashTab = el.getAttribute('data-v'); rerender(); if (V.dash.load) V.dash.load(); };
@@ -1095,9 +1134,9 @@ ACT.pickLogo = function () { $('#s-logo').click(); };
 ACT.cancelLogo = function () { S.ui.logoPend = null; rerender(); };
 ACT.saveLogo = function (el) {
   var l = S.ui.logoPend; if (!l) return; busy(el, true, 'Menyimpan…');
-  api('logoSave', { file: { name: l.name, mime: l.mime, b64: l.b64 } }).then(function (r) { busy(el, false); if (!r.success) return toast(r.message, 'bad', 5000); S.ui.logoPend = null; applySettings(r.data); S.brand.logo = r.data.logo || ''; buildShell(); render(); toast('Logo berhasil diperbarui.', 'ok'); });
+  api('logoSave', { file: { name: l.name, mime: l.mime, b64: l.b64 } }).then(function (r) { busy(el, false); if (!r.success) return toast(r.message, 'bad', 5000); S.ui.logoPend = null; applySettings(r.data); S.brand.logo = r.data.logo || ''; lsSet('hris_logo', S.brand.logo.length > 220000 ? '' : S.brand.logo); buildShell(); render(); toast('Logo berhasil diperbarui.', 'ok'); });
 };
-ACT.resetLogo = function () { confirmBox('Kembalikan logo default?', 'Logo perusahaan akan dihapus dan diganti ikon bawaan.', 'Ya, Kembalikan', function () { api('logoReset').then(function (r) { if (!r.success) return toast(r.message, 'bad'); applySettings(r.data); S.brand.logo = ''; buildShell(); render(); toast('Logo dikembalikan ke default.', 'ok'); }); }, true); };
+ACT.resetLogo = function () { confirmBox('Kembalikan logo default?', 'Logo perusahaan akan dihapus dan diganti ikon bawaan.', 'Ya, Kembalikan', function () { api('logoReset').then(function (r) { if (!r.success) return toast(r.message, 'bad'); applySettings(r.data); S.brand.logo = ''; lsSet('hris_logo', ''); buildShell(); render(); toast('Logo dikembalikan ke default.', 'ok'); }); }, true); };
 ACT.libedit = function (el) { libEdit(el.getAttribute('data-t')); };
 ACT.libdel = function (el) {
   var t = el.getAttribute('data-t'); confirmBox('Hapus hari libur?', fTglL(t) + ' akan dihapus dari daftar libur.', 'Hapus', function () {
@@ -1156,7 +1195,7 @@ window.addEventListener('beforeunload', function () { });
 /* ═════════ INISIALISASI ═════════ */
 (function init() {
   var th = lsGet('hris_theme'); if (th) document.documentElement.setAttribute('data-theme', th);
-  S.brand.nama = lsGet('hris_nama') || S.brand.nama;
+  S.brand.nama = lsGet('hris_nama') || S.brand.nama; S.brand.logo = lsGet('hris_logo') || ''; buatLatar(); isiSplash();
   if (!URL_OK) return viewLogin('GAS_URL di js/config.js belum diisi dengan alamat /exec dari Apps Script.');
   var q = new URLSearchParams(location.search), kode = q.get('code'), st = q.get('state') || '', galat = q.get('error');
   if (kode || galat) history.replaceState(null, '', location.pathname);                     // bersihkan ?code=… dari alamat & riwayat
