@@ -204,10 +204,10 @@ function navItems() {
 }
 function buildShell() {
   var m = S.b.me, nav = navItems(), cur = SUB[S.page] || S.page;
-  var side = nav.map(function (x) { return '<button class="nav' + (x.k === cur ? ' on' : '') + '" data-a="go" data-p="' + x.k + '" data-nav="' + x.k + '">' + ic(x.i) + '<span>' + x.l + '</span>' + (x.bd ? '<span class="bd">' + x.bd + '</span>' : '') + '</button>'; }).join('');
+  var side = nav.map(function (x) { return '<button class="nav' + (x.k === cur ? ' on' : '') + '" data-a="go" data-p="' + x.k + '" data-nav="' + x.k + '" title="' + x.l + '">' + ic(x.i) + '<span>' + x.l + '</span>' + (x.bd ? '<span class="bd">' + x.bd + '</span>' : '') + '</button>'; }).join('');
   var bn = nav.length > 5 ? nav.slice(0, 4) : nav;
   var bnav = bn.map(function (x) { return '<button class="' + (x.k === cur ? 'on' : '') + '" data-a="go" data-p="' + x.k + '" data-nav="' + x.k + '" aria-label="' + x.l + '">' + ic(x.i) + '<span>' + x.l.replace('Persetujuan Cuti', 'Persetujuan').replace('Data Karyawan', 'Karyawan').replace('Cuti Saya', 'Cuti') + '</span>' + (x.bd ? '<i class="bd"></i>' : '') + '</button>'; }).join('') +
-    (nav.length > 5 ? '<button data-a="more" aria-label="Menu lainnya">' + ic('grid') + '<span>Lainnya</span></button>' : '');
+    (nav.length > 5 ? '<button data-a="more" aria-label="Menu lainnya">' + ic('menu') + '<span>Lainnya</span></button>' : '');
   $('#view-app').innerHTML =
     '<header class="topbar"><div class="tb-brand">' + brandLogo() + (S.brand.logo ? '' : '<span class="hide-m">' + esc(S.brand.nama) + '</span>') + '</div>' +
     '<div class="search hide-m"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><use href="#i-search"/></svg><input class="inp" id="gs" data-in="gsearch" placeholder="Cari menu, karyawan…" aria-label="Pencarian" autocomplete="off"><div class="pop hidden" id="gs-pop"></div></div>' +
@@ -222,6 +222,7 @@ function buildShell() {
 function markNav() {
   var cur = SUB[S.page] || S.page;
   $$('[data-nav]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-nav') === cur); });
+  var ln = $('.bnav [data-a=more]'); if (ln) { var sisa = navItems().slice(4), tk = sisa.some(function (x) { return x.bd; }), ti = $('.bd', ln); ln.classList.toggle('on', sisa.some(function (x) { return x.k === cur; })); if (tk && !ti) ln.insertAdjacentHTML('beforeend', '<i class="bd"></i>'); if (!tk && ti) ti.remove(); }
   var bd = pend(); $$('.side .nav[data-nav=persetujuan] .bd').forEach(function (e) { e.textContent = bd; e.style.display = bd ? '' : 'none'; });
   var bell = $('[data-a=bell]'); if (bell) { var d = $('.dot', bell); if (bd && !d) bell.insertAdjacentHTML('beforeend', '<span class="dot"></span>'); if (!bd && d) d.remove(); }
 }
@@ -1090,7 +1091,7 @@ var KO_KODE = [['jabatan', 'jabatan'], ['lama_training', 'lama training'], ['upa
 function salin(o) { return JSON.parse(JSON.stringify(o)); }
 function ribu(n) { n = String(n == null ? '' : n).replace(/\D/g, '').replace(/^0+(?=\d)/, ''); return n.replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
 function koPasangTunggu(t) {
-  if (t) S.b.ko = t; var k = S.b.ko || {}; [['kontrak', k.saya], ['konhr', k.hrd]].forEach(function (x) { $$('.side [data-nav=' + x[0] + ']').forEach(function (e) { var b = $('.bd', e); if (b) b.remove(); if (x[1]) e.insertAdjacentHTML('beforeend', '<span class="bd">' + x[1] + '</span>'); }); });
+  if (t) S.b.ko = t; var k = S.b.ko || {}; [['kontrak', k.saya], ['konhr', k.hrd]].forEach(function (x) { $$('.side [data-nav=' + x[0] + ']').forEach(function (e) { var b = $('.bd', e); if (b) b.remove(); if (x[1]) e.insertAdjacentHTML('beforeend', '<span class="bd">' + x[1] + '</span>'); }); }); markNav();
 }
 function koKurangi(k) { var o = Object.assign({ saya: 0, hrd: 0 }, S.b.ko); o[k] = Math.max(0, o[k] - 1); koPasangTunggu(o); }
 function koBanner() {
@@ -1306,10 +1307,17 @@ ACT.shift = function (el) { var s = el.getAttribute('data-s'); closeModal(); doC
  ACT.checkout = function () { confirmBox('Check-out sekarang?', 'Jam pulang Anda akan dicatat pada pukul ' + jNow().t.slice(0, 5) + '.', 'Ya, Check-out', function () { doCheck('out'); }); };
 ACT.pg = function (el) { S.ui[el.getAttribute('data-k')] = +el.getAttribute('data-p'); rerender(); };
 ACT.absTim = function () { S.ui.absTab = 'tim'; go('absensi'); };
-ACT.more = function () {
-  var nav = navItems().slice(4), dark = document.documentElement.getAttribute('data-theme') === 'dark';
-  modal(mHead('Menu') + '<div class="mb" style="display:grid;gap:6px">' + nav.map(function (x) { return '<button class="nav" data-a="mgo" data-p="' + x.k + '">' + ic(x.i) + '<span>' + x.l + '</span></button>'; }).join('') + '<div class="hr" style="border-top:1px solid var(--border);margin:6px 0"></div><button class="nav" data-a="theme">' + ic(dark ? 'sun' : 'moon') + '<span>Mode ' + (dark ? 'terang' : 'gelap') + '</span></button>' + tombolPasang('nav') + '<button class="nav" data-a="mlogout">' + ic('logout') + '<span>Keluar</span></button></div>');
-};
+var KELOLA = { payroll: 1, karyawan: 1, konhr: 1, pengaturan: 1 };
+function isiMenu() {
+  var nav = navItems().slice(4), m = S.b.me, cur = SUB[S.page] || S.page, dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  var grup = function (j, a) { return a.length ? '<div><div class="mnt">' + j + '</div><div class="mng">' + a.map(function (x) { return '<button class="' + (x.k === cur ? 'on' : '') + '" data-a="mgo" data-p="' + x.k + '">' + ic(x.i) + '<span>' + x.l + '</span>' + (x.bd ? '<i class="bd" style="font-style:normal">' + x.bd + '</i>' : '') + '</button>'; }).join('') + '</div></div>' : ''; };
+  return '<div class="mnp">' + av(inisialNama(m.nama), m.nama) + '<div><b>' + esc(m.nama) + '</b><small>' + esc(m.jabatan || m.peran || '') + '</small></div></div>' +
+    grup('Untuk saya', nav.filter(function (x) { return !KELOLA[x.k]; })) + grup('Kelola', nav.filter(function (x) { return KELOLA[x.k]; })) +
+    '<div class="mnb"><button data-a="mtema" role="switch" aria-checked="' + dark + '">' + ic(dark ? 'moon' : 'sun') + '<span>Mode gelap</span><i class="skl' + (dark ? ' on' : '') + '"></i></button>' + tombolPasang('') + '<button class="klr" data-a="mlogout">' + ic('logout') + '<span>Keluar</span></button></div>';
+}
+function inisialNama(n) { return String(n || '').split(/\s+/).filter(Boolean).slice(0, 2).map(function (x) { return x[0]; }).join('').toUpperCase(); }
+ACT.more = function () { modal(mHead('Menu') + '<div class="mb mn">' + isiMenu() + '</div>'); };
+ACT.mtema = function () { toggleTheme(); var b = $('.modal .mn'); if (b) b.innerHTML = isiMenu(); };
 ACT.mgo = function (el) { closeModal(); go(el.getAttribute('data-p')); }; ACT.mlogout = function () { closeModal(); logout(); };
 ACT.mepop = function (e) { var dark = document.documentElement.getAttribute('data-theme') === 'dark', m = S.b.me; togglePop('me-pop', '<div style="padding:10px 10px 6px"><b>' + esc(m.nama) + '</b><div class="muted" style="font-size:12px">' + esc(m.email || m.peran) + '</div></div><button class="it" data-a="theme">' + ic(dark ? 'sun' : 'moon') + 'Mode ' + (dark ? 'terang' : 'gelap') + '</button>' + tombolPasang('it') + '<button class="it" data-a="logout">' + ic('logout') + 'Keluar</button>'); };
 ACT.bell = function () {
