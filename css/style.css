@@ -328,6 +328,9 @@ td .btn,td .pill,.mcard .b2 .btn{vertical-align:middle}
 .kck{display:flex;gap:12px;align-items:flex-start;margin:16px 0;cursor:pointer}.kck input{width:20px;height:20px;flex:none;margin-top:1px;accent-color:var(--primary)}
 @media (max-width:639px){.kur{gap:8px;padding:10px 12px;font-size:13px}.kur .inp{padding:0 10px}.kur>b{padding-right:10px}.kertas{padding:26px 18px;font-size:15px}.kertas header{flex-direction:column;gap:10px}.kertas dl{grid-template-columns:112px 1fr}.kertas .ay.dua{padding-left:22px}.kobar{bottom:76px;margin-bottom:12px}.kobar .btn{flex:1}.kobar .tb-sp{display:none}.koe{padding-bottom:120px}.kpx .btn.pri{flex:1 1 100%;order:-1}.kob .btn{width:100%}}
 
+/* ── Aplikasi terpasang ── */
+.login .pasang{margin:12px auto 0}.langkah{margin:0;padding-left:20px;display:grid;gap:12px;line-height:1.55}
+#luring{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%);z-index:200;background:#7F1D1D;color:#fff;font-size:13px;font-weight:500;padding:9px 16px;border-radius:12px;box-shadow:var(--shadow-pop);width:max-content;max-width:calc(100vw - 24px);text-align:center}
 /* ── Halaman login hidup ── */
 #latar{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0;background:linear-gradient(160deg,#F7FAF6,#EEF5EE 55%,#FBF6E9)}
 #view-login{position:relative;z-index:1}#view-app{animation:pudar .35s ease-out}

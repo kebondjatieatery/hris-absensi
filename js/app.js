@@ -157,6 +157,7 @@ function viewLogin(msg) {
     (msg ? '<div class="banner bad" style="margin-bottom:16px;text-align:left" role="alert">' + ic('alert-c') + '<span>' + esc(msg) + '</span></div>' : '') +
     (!L.t || L.url ? '<button class="btn-google" id="btn-g" data-a="glogin">' + ic('g') + '<span>Login dengan Google</span></button>'
       : setup ? '' : '<div class="banner warn" style="text-align:left">' + ic('alert-c') + '<span>Login Google belum diatur. Admin perlu mengisi GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, dan FRONTEND_URL di Properti Skrip.</span></div>') +
+    tombolPasang('btn') +
     '<div class="help">Belum punya akses atau mengalami kendala?<br><a data-a="hubhr" role="button" tabindex="0">Hubungi tim HR</a></div></div>' +
     '<div class="foot-note">© ' + new Date().getFullYear() + ' ' + esc(b.nama) + ' · <a class="link" data-a="emg" role="button" tabindex="0" style="font-weight:500">Akses darurat</a></div></div>';
   showView('view-login');
@@ -1272,6 +1273,25 @@ ACT.konmat = function (el) { showLampiran(el.getAttribute('data-id'), 'kontrakFi
 ACT.konmatup = function (el) { S.ui.kf2 = null; modal(mHead('Unggah versi bermeterai') + '<form id="f-konmat" data-id="' + el.getAttribute('data-id') + '" novalidate><div class="mb"><div class="fld"><label for="km-f">Hasil pindaian <span class="opt">(PDF/JPG/PNG, maks 5 MB)</span></label><input class="inp" type="file" id="km-f" data-ch="knfile" accept="application/pdf,image/jpeg,image/png" style="padding-top:9px"></div><p class="muted" style="font-size:13px">Disimpan di samping kontrak yang ditandatangani online, tidak menggantikannya.</p></div><div class="mf"><button type="button" class="btn" data-a="konbalik">Batal</button><button class="btn pri" type="submit">Unggah</button></div></form>'); };
 FORMS['f-konmat'] = function (f) { var b = $('button[type=submit]', f); if (!S.ui.kf2) return toast('Pilih file terlebih dahulu.', 'bad'); busy(b, true, 'Mengunggah…'); Promise.resolve(S.ui.kf2).then(function (x) { if (!x) { busy(b, false); return; } return api('koMeterai', { id: f.getAttribute('data-id'), file: x }).then(function (r) { busy(b, false); if (!r.success) return toast(r.message, 'bad', 5000); konPasang(r.data); toast('Versi bermeterai disimpan.', 'ok'); }); }); };
 
+/* ═════════ APLIKASI TERPASANG (PWA) ═════════ */
+var PWA = { ajak: null };
+function terpasang() { return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; }
+function iOS() { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1); }
+function bisaPasang() { return !terpasang() && (!!PWA.ajak || iOS()); }
+function tombolPasang(cls) { return '<button class="' + cls + ' pasang' + (bisaPasang() ? '' : ' hidden') + '" data-a="pasang">' + ic('download') + '<span>Pasang Aplikasi</span></button>'; }
+function segarPasang() { $$('.pasang').forEach(function (b) { b.classList.toggle('hidden', !bisaPasang()); }); }
+window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); PWA.ajak = e; segarPasang(); });
+window.addEventListener('appinstalled', function () { PWA.ajak = null; segarPasang(); toast('Aplikasi terpasang. Buka lewat ikonnya di layar utama.', 'ok', 5000); });
+ACT.pasang = function () {
+  closePops();
+  if (PWA.ajak) { closeModal(); var a = PWA.ajak; PWA.ajak = null; a.prompt(); a.userChoice.then(segarPasang, segarPasang); return; }
+  modal(mHead('Pasang di iPhone') + '<div class="mb"><ol class="langkah"><li>Buka halaman ini di <b>Safari</b>.</li><li>Tekan tombol <b>Bagikan</b> (kotak dengan panah ke atas).</li><li>Pilih <b>Tambah ke Layar Utama</b>, lalu tekan <b>Tambah</b>.</li></ol></div><div class="mf"><button class="btn pri" data-a="mclose">Mengerti</button></div>');
+};
+function cekSambungan() { var b = $('#luring'); if (navigator.onLine === false) { if (!b) document.body.insertAdjacentHTML('beforeend', '<div id="luring" role="status">Tidak ada internet. Absensi dan data belum bisa dikirim.</div>'); } else if (b) b.remove(); }
+window.addEventListener('online', function () { cekSambungan(); if (!S.b && !S.tok && !L.url && !$('#view-login').classList.contains('hidden')) { L.galat = ''; viewLogin(); } });
+window.addEventListener('offline', cekSambungan); cekSambungan();
+if ('serviceWorker' in navigator && window.isSecureContext) window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function () { }); });
+
 /* ═════════ AKSI (delegasi klik) ═════════ */
 function closePops() { $$('.pop').forEach(function (p) { p.classList.add('hidden'); }); }
 function togglePop(id, html) { var p = document.getElementById(id), was = !p.classList.contains('hidden'); closePops(); if (!was) { if (html != null) p.innerHTML = html; p.classList.remove('hidden'); } }
@@ -1288,10 +1308,10 @@ ACT.pg = function (el) { S.ui[el.getAttribute('data-k')] = +el.getAttribute('dat
 ACT.absTim = function () { S.ui.absTab = 'tim'; go('absensi'); };
 ACT.more = function () {
   var nav = navItems().slice(4), dark = document.documentElement.getAttribute('data-theme') === 'dark';
-  modal(mHead('Menu') + '<div class="mb" style="display:grid;gap:6px">' + nav.map(function (x) { return '<button class="nav" data-a="mgo" data-p="' + x.k + '">' + ic(x.i) + '<span>' + x.l + '</span></button>'; }).join('') + '<div class="hr" style="border-top:1px solid var(--border);margin:6px 0"></div><button class="nav" data-a="theme">' + ic(dark ? 'sun' : 'moon') + '<span>Mode ' + (dark ? 'terang' : 'gelap') + '</span></button><button class="nav" data-a="mlogout">' + ic('logout') + '<span>Keluar</span></button></div>');
+  modal(mHead('Menu') + '<div class="mb" style="display:grid;gap:6px">' + nav.map(function (x) { return '<button class="nav" data-a="mgo" data-p="' + x.k + '">' + ic(x.i) + '<span>' + x.l + '</span></button>'; }).join('') + '<div class="hr" style="border-top:1px solid var(--border);margin:6px 0"></div><button class="nav" data-a="theme">' + ic(dark ? 'sun' : 'moon') + '<span>Mode ' + (dark ? 'terang' : 'gelap') + '</span></button>' + tombolPasang('nav') + '<button class="nav" data-a="mlogout">' + ic('logout') + '<span>Keluar</span></button></div>');
 };
 ACT.mgo = function (el) { closeModal(); go(el.getAttribute('data-p')); }; ACT.mlogout = function () { closeModal(); logout(); };
-ACT.mepop = function (e) { var dark = document.documentElement.getAttribute('data-theme') === 'dark', m = S.b.me; togglePop('me-pop', '<div style="padding:10px 10px 6px"><b>' + esc(m.nama) + '</b><div class="muted" style="font-size:12px">' + esc(m.email || m.peran) + '</div></div><button class="it" data-a="theme">' + ic(dark ? 'sun' : 'moon') + 'Mode ' + (dark ? 'terang' : 'gelap') + '</button><button class="it" data-a="logout">' + ic('logout') + 'Keluar</button>'); };
+ACT.mepop = function (e) { var dark = document.documentElement.getAttribute('data-theme') === 'dark', m = S.b.me; togglePop('me-pop', '<div style="padding:10px 10px 6px"><b>' + esc(m.nama) + '</b><div class="muted" style="font-size:12px">' + esc(m.email || m.peran) + '</div></div><button class="it" data-a="theme">' + ic(dark ? 'sun' : 'moon') + 'Mode ' + (dark ? 'terang' : 'gelap') + '</button>' + tombolPasang('it') + '<button class="it" data-a="logout">' + ic('logout') + 'Keluar</button>'); };
 ACT.bell = function () {
   var items = [];
   if (isApr() && S.b.inbox) S.b.inbox.items.Menunggu.filter(function (x) { return x.canAct; }).slice(0, 6).forEach(function (x) { items.push('<button class="it" data-a="openreq" data-id="' + x.id + '">' + av(x.ini, x.nama, 'sm') + '<div style="min-width:0"><b style="display:block;font-size:13px">' + esc(x.nama) + '</b><span class="muted" style="font-size:12px">' + esc(x.jenis) + ' · ' + fTgl(x.mulai) + '</span></div></button>'); });
