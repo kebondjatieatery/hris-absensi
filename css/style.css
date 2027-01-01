@@ -339,6 +339,15 @@ td .btn,td .pill,.mcard .b2 .btn{vertical-align:middle}
 .mnb{border:1px solid var(--border);border-radius:16px;overflow:hidden}.mnb button{display:flex;align-items:center;gap:14px;width:100%;min-height:52px;padding:0 16px;font-weight:500;text-align:left}.mnb button:not(.hidden)~button{border-top:1px solid var(--border)}.mnb button span:first-of-type{flex:1}.mnb .klr{color:#DC2626}[data-theme=dark] .mnb .klr{color:#F87171}
 .skl{flex:none;width:44px;height:26px;border-radius:26px;background:#9CA3AF;position:relative;transition:background .2s}.skl:after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s}.skl.on{background:var(--primary-2)}.skl.on:after{transform:translateX(18px)}
 
+/* ── Lembur ── */
+.lemc{padding:16px 18px;display:grid;gap:12px}.lemh{display:flex;gap:12px;align-items:center}.lemt{flex:1;min-width:0}.lemt b{display:block}.lemt span{color:var(--muted);font-size:13px}.lemj{text-align:right;white-space:nowrap}.lemj b{font-size:17px}.lemj small{display:block;font-size:12px}
+.lemk{font-size:14px;display:grid;gap:4px;border-top:1px solid var(--border);padding-top:12px;overflow-wrap:anywhere}.lemk .muted{font-size:13px}.lemf{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.lemf .kpx .btn.pri{flex:0 0 auto;order:0}
+
+/* ── Status kerja ── */
+.thp{display:inline-flex;flex-direction:column;align-items:flex-start;gap:3px}.thp small{color:var(--muted);font-size:12px;white-space:nowrap;padding-left:2px}.mcard .thp{margin-top:8px}
+.chips{display:flex;gap:8px;margin:0 0 16px;overflow-x:auto;scrollbar-width:none;padding:1px}.chips::-webkit-scrollbar{display:none}
+.chipk{flex:none;display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 14px;border-radius:9999px;border:1px solid var(--border);background:var(--card);font-size:13px;font-weight:600}.chipk b{color:var(--muted)}.chipk.on{background:var(--mint);color:var(--mint-text);border-color:var(--primary-2)}.chipk.on b{color:inherit}
+
 /* ── Aplikasi terpasang ── */
 .login .pasang{margin:12px auto 0}.langkah{margin:0;padding-left:20px;display:grid;gap:12px;line-height:1.55}
 #luring{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%);z-index:200;background:#7F1D1D;color:#fff;font-size:13px;font-weight:500;padding:9px 16px;border-radius:12px;box-shadow:var(--shadow-pop);width:max-content;max-width:calc(100vw - 24px);text-align:center}
