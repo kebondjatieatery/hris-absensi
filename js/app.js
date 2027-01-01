@@ -196,7 +196,7 @@ function navItems() {
   if (isEmp()) { n.push({ k: 'absensi', l: 'Absensi', i: 'clock' }); n.push({ k: 'cuti', l: 'Cuti Saya', i: 'cal-x' }); }
   if (isApr()) n.push({ k: 'persetujuan', l: 'Persetujuan Cuti', i: 'cal-ok', bd: pend() });
   n.push({ k: 'laporan', l: 'Laporan', i: 'chart' });
-  if (isEmp()) n.push({ k: 'lembur', l: 'Lembur', i: 'clock', bd: ((S.b.lem || {}).isi || 0) + ((S.b.lem || {}).setuju || 0) });
+  if (isEmp() && (m.lem !== false || isApr())) n.push({ k: 'lembur', l: 'Lembur', i: 'clock', bd: ((S.b.lem || {}).isi || 0) + ((S.b.lem || {}).setuju || 0) });
   if (isEmp()) n.push({ k: 'slip', l: 'Slip Gaji', i: 'file' });
   if (isEmp()) n.push({ k: 'kontrak', l: 'Kontrak Saya', i: 'pdf', bd: (S.b.ko || {}).saya });
   if (m.pay) n.push({ k: 'payroll', l: 'Payroll', i: 'wallet' });
@@ -702,19 +702,20 @@ V.karForm = {
       '<div class="fld"><label for="k-peran">Peran<span class="req">*</span></label><select class="inp" id="k-peran">' + ['Karyawan', 'Atasan', 'Admin'].map(function (r) { return '<option' + (r === (k.peran || 'Karyawan') ? ' selected' : '') + '>' + r + '</option>'; }).join('') + '</select></div></div>' +
       '<div class="grid2"><div class="fld"><label for="k-jatah">Jatah Cuti Tahunan (hari)</label><input class="inp" id="k-jatah" type="number" min="0" max="365" value="' + (k.jatah != null ? k.jatah : S.b.cfg.jatahCuti) + '"></div><div class="fld"><label for="k-gabung">Tanggal Bergabung<span class="req">*</span></label><input class="inp" id="k-gabung" type="date" value="' + esc(k.gabung || '') + '"><span class="muted" style="font-size:12px">Isi tanggal mulai kerja sebenarnya. Dipakai untuk masa kerja cuti dan gaji prorata.</span></div></div>' +
       '<div class="tg"><div><b>Akun aktif</b><p>Karyawan nonaktif tidak dapat login dan sesinya langsung berakhir.</p></div><button type="button" class="sw' + (k.aktif !== false ? ' on' : '') + '" id="k-aktif" role="switch" aria-checked="' + (k.aktif !== false) + '" aria-label="Akun aktif" data-a="swk"></button></div>' +
+      '<div class="tg"><div><b>Dapat lembur</b><p>Matikan untuk jabatan tanpa uang lembur. Check-out lewat jam kerja tidak akan dicatat sebagai lembur.</p></div><button type="button" class="sw' + (k.lem !== false ? ' on' : '') + '" id="k-lem" role="switch" aria-checked="' + (k.lem !== false) + '" aria-label="Dapat lembur" data-a="swk"></button></div>' +
       '<div style="display:flex;gap:12px;justify-content:flex-end;flex-wrap:wrap"><button type="button" class="btn" data-a="go" data-p="karyawan">Batal</button><button class="btn pri lg" type="submit" id="k-sub">' + ic('check') + 'Simpan</button></div></form>';
   }
 };
 FORMS['f-kar'] = function () {
   var k = S.ui.kf || {}, email = $('#k-email').value.trim().toLowerCase(), act = $('#k-aktif').classList.contains('on');
   if (!/^[a-z0-9._%+\-]+@gmail\.com$/.test(email)) { $('#k-email').classList.add('bad'); $('#k-eerr').classList.remove('hidden'); $('#k-email').focus(); return toast('Email harus berupa Gmail.', 'bad'); }
-  var d = { id: k.id || '', nama: $('#k-nama').value.trim(), kode: $('#k-kode').value.trim(), email: email, jabatan: $('#k-jab').value.trim(), divisi: $('#k-div').value.trim(), atasan: $('#k-atasan').value, peran: $('#k-peran').value, jatah: $('#k-jatah').value, gabung: $('#k-gabung').value, aktif: act };
+  var d = { id: k.id || '', nama: $('#k-nama').value.trim(), kode: $('#k-kode').value.trim(), email: email, jabatan: $('#k-jab').value.trim(), divisi: $('#k-div').value.trim(), atasan: $('#k-atasan').value, peran: $('#k-peran').value, jatah: $('#k-jatah').value, gabung: $('#k-gabung').value, aktif: act, lem: $('#k-lem').classList.contains('on') };
   if (!d.nama || !d.jabatan || !d.divisi) return toast('Nama, jabatan, dan divisi wajib diisi.', 'bad');
   if (!d.gabung) { $('#k-gabung').focus(); return toast('Tanggal bergabung wajib diisi.', 'bad'); }
   var btn = $('#k-sub'); busy(btn, true, 'Menyimpan…');
   api('karyawanSave', d).then(function (r) {
     busy(btn, false); if (!r.success) return toast(r.message, 'bad', 5000);
-    S.b.karyawan = r.data.list; basiPay(); if (S.b.pay) { S.b.pay = null; V.payroll.load(); } S.rk = {}; S.tim = {}; S.fetched.dt = 0; S.ui.kf = null; toast(d.id ? 'Data karyawan diperbarui.' : 'Karyawan ditambahkan.', 'ok'); go('karyawan');
+    S.b.karyawan = r.data.list; S.b.lembur = null; S.fetched.lembur = 0; if (d.id === S.b.me.id && S.b.me.lem !== d.lem) { S.b.me.lem = d.lem; S.ui.lemTab = ''; S.ui.kf = null; if (!d.lem) S.b.lem = { isi: 0, setuju: (S.b.lem || {}).setuju || 0 }; buildShell(); } basiPay(); if (S.b.pay) { S.b.pay = null; V.payroll.load(); } S.rk = {}; S.tim = {}; S.fetched.dt = 0; S.ui.kf = null; toast(d.id ? 'Data karyawan diperbarui.' : 'Karyawan ditambahkan.', 'ok'); go('karyawan');
   });
 };
 
@@ -1311,8 +1312,8 @@ function lemKartu(z, mode) {
 }
 V.lembur = {
   html: function () {
-    var d = S.b.lembur, ap = isApr(), t = S.ui.lemTab || (ap && (S.b.lem || {}).setuju ? 'masuk' : 'saya'), h = '<div class="ph"><div><h1>Lembur</h1><div class="sub">Terisi otomatis bila check-out minimal 1 jam setelah jam kerja selesai.</div></div></div>'; if (!d) return h + skel(4);
-    if (ap) h += '<div class="seg" style="margin-bottom:20px;max-width:100%;overflow:auto">' + [['masuk', 'Perlu Persetujuan' + (d.masuk.length ? ' (' + d.masuk.length + ')' : '')], ['saya', 'Lembur Saya'], ['tim', 'Riwayat Tim']].map(function (x) { return '<button class="' + (x[0] === t ? 'on' : '') + '" data-a="lemtab" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
+    var d = S.b.lembur, ap = isApr(), sy = S.b.me.lem !== false, t = S.ui.lemTab || (ap && (!sy || (S.b.lem || {}).setuju) ? 'masuk' : 'saya'), h = '<div class="ph"><div><h1>Lembur</h1><div class="sub">Terisi otomatis bila check-out minimal 1 jam setelah jam kerja selesai.</div></div></div>'; if (!d) return h + skel(4);
+    if (ap) h += '<div class="seg" style="margin-bottom:20px;max-width:100%;overflow:auto">' + [['masuk', 'Perlu Persetujuan' + (d.masuk.length ? ' (' + d.masuk.length + ')' : '')], ['saya', 'Lembur Saya'], ['tim', 'Riwayat Tim']].filter(function (x) { return sy || x[0] !== 'saya'; }).map(function (x) { return '<button class="' + (x[0] === t ? 'on' : '') + '" data-a="lemtab" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
     var a = d[t], pr = slice(a, 'lemPg', 10); return h + (a.length ? '<div class="kol">' + pr.map(function (z) { return lemKartu(z, t); }).join('') + '</div>' + (a.length > 10 ? '<div class="card" style="max-width:900px;margin-top:14px">' + pager(a.length, 'lemPg', 10) + '</div>' : '') : '<div class="card">' + empty({ masuk: 'Tidak ada lembur yang menunggu keputusan Anda.', saya: 'Belum ada lembur.', tim: 'Belum ada lembur di tim Anda.' }[t], 'clock') + '</div>');
   },
   load: function () { bg('lembur', 'lembur', {}, lemPasang, 'lembur', 15000); }
