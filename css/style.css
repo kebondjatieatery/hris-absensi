@@ -339,6 +339,9 @@ td .btn,td .pill,.mcard .b2 .btn{vertical-align:middle}
 .mnb{border:1px solid var(--border);border-radius:16px;overflow:hidden}.mnb button{display:flex;align-items:center;gap:14px;width:100%;min-height:52px;padding:0 16px;font-weight:500;text-align:left}.mnb button:not(.hidden)~button{border-top:1px solid var(--border)}.mnb button span:first-of-type{flex:1}.mnb .klr{color:#DC2626}[data-theme=dark] .mnb .klr{color:#F87171}
 .skl{flex:none;width:44px;height:26px;border-radius:26px;background:#9CA3AF;position:relative;transition:background .2s}.skl:after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s}.skl.on{background:var(--primary-2)}.skl.on:after{transform:translateX(18px)}
 
+/* ── Cuti digabung libur ── */
+.tgls{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}.tgl{display:grid;gap:2px;padding:10px 8px;border:1px solid var(--border);border-radius:12px;text-align:center;font-size:13px;min-height:56px}.tgl span{color:var(--muted);font-size:12px}.tgl.on{background:var(--st-izin-bg);border-color:var(--st-izin);color:var(--st-izin)}.tgl.on span{color:inherit;font-weight:600}.tgl.nas{opacity:.55;cursor:default}
+
 /* ── Lembur ── */
 .lemc{padding:16px 18px;display:grid;gap:12px}.lemh{display:flex;gap:12px;align-items:center}.lemt{flex:1;min-width:0}.lemt b{display:block}.lemt span{color:var(--muted);font-size:13px}.lemj{text-align:right;white-space:nowrap}.lemj b{font-size:17px}.lemj small{display:block;font-size:12px}
 .lemk{font-size:14px;display:grid;gap:4px;border-top:1px solid var(--border);padding-top:12px;overflow-wrap:anywhere}.lemk .muted{font-size:13px}.lemf{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.lemf .kpx .btn.pri{flex:0 0 auto;order:0}

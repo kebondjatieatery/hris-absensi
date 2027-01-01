@@ -485,10 +485,10 @@ V.cuti = {
   html: function () {
     var c = S.b.cutiMine, pc = c.jatah ? Math.round(100 * c.sisa / c.jatah) : 0;
     var rows = c.items.map(function (x) {
-      return '<tr><td><div class="b">' + esc(x.jenis) + '</div><div class="muted" style="font-size:12px">Diajukan ' + fTgl((x.diajukan || '').slice(0, 10)) + '</div></td><td>' + fTgl(x.mulai) + (x.selesai !== x.mulai ? '<br><span class="muted">s/d ' + fTgl(x.selesai) + '</span>' : '') + '</td><td class="num">' + x.hari + '</td><td>' + pillC(x) + '</td><td class="muted" style="max-width:240px">' + esc(x.catatan || (x.status !== 'Menunggu' ? '-' : x.tahap === 1 ? 'Menunggu ' + x.tunggu : x.ok1 ? 'Disetujui ' + x.ok1 + ', menunggu HRD' : 'Menunggu HRD')) + '</td><td style="white-space:nowrap">' +
+      return '<tr><td><div class="b">' + esc(x.jenis) + '</div><div class="muted" style="font-size:12px">Diajukan ' + fTgl((x.diajukan || '').slice(0, 10)) + '</div></td><td>' + fTgl(x.mulai) + (x.selesai !== x.mulai ? '<br><span class="muted">s/d ' + fTgl(x.selesai) + '</span>' : '') + (x.libur && x.libur.length ? '<br><small class="muted">Libur: ' + liburKet(x) + '</small>' : '') + '</td><td class="num">' + x.hari + '</td><td>' + pillC(x) + '</td><td class="muted" style="max-width:240px">' + esc(x.catatan || (x.status !== 'Menunggu' ? '-' : x.tahap === 1 ? 'Menunggu ' + x.tunggu : x.ok1 ? 'Disetujui ' + x.ok1 + ', menunggu HRD' : 'Menunggu HRD')) + '</td><td style="white-space:nowrap">' +
         (x.lamp ? '<button class="iconbtn" data-a="lampiran" data-id="' + x.id + '" aria-label="Lihat lampiran">' + ic('file') + '</button>' : '') + (x.status === 'Menunggu' ? '<button class="btn sm dng" data-a="batal" data-id="' + x.id + '">Batalkan</button>' : '') + '</td></tr>';
     }).join('');
-    var cd = c.items.map(function (x) { return '<div class="mcard"><div class="h"><span>' + esc(x.jenis) + '</span>' + pillC(x) + '</div><div class="b2"><div>' + fTgl(x.mulai) + (x.selesai !== x.mulai ? ' – ' + fTgl(x.selesai) : '') + '<b>' + x.hari + ' hari kerja</b></div><div style="display:flex;gap:6px">' + (x.lamp ? '<button class="iconbtn" data-a="lampiran" data-id="' + x.id + '" aria-label="Lihat lampiran">' + ic('file') + '</button>' : '') + (x.status === 'Menunggu' ? '<button class="btn sm dng" data-a="batal" data-id="' + x.id + '">Batalkan</button>' : '') + '</div></div></div>'; }).join('');
+    var cd = c.items.map(function (x) { return '<div class="mcard"><div class="h"><span>' + esc(x.jenis) + '</span>' + pillC(x) + '</div><div class="b2"><div>' + fTgl(x.mulai) + (x.selesai !== x.mulai ? ' – ' + fTgl(x.selesai) : '') + '<b>' + x.hari + ' hari' + (x.libur && x.libur.length ? ' + ' + x.libur.length + ' libur' : '') + '</b></div><div style="display:flex;gap:6px">' + (x.lamp ? '<button class="iconbtn" data-a="lampiran" data-id="' + x.id + '" aria-label="Lihat lampiran">' + ic('file') + '</button>' : '') + (x.status === 'Menunggu' ? '<button class="btn sm dng" data-a="batal" data-id="' + x.id + '">Batalkan</button>' : '') + '</div></div></div>'; }).join('');
     return '<div class="ph"><div><h1>Cuti Saya</h1><div class="sub">Pantau saldo dan status pengajuan cuti Anda</div></div><div class="acts"><button class="btn pri lg" data-a="go" data-p="cutiForm">' + ic('plus') + 'Ajukan Cuti</button></div></div>' +
       '<div class="g3"><div class="card"><div class="muted" style="font-weight:600">Sisa Cuti Tahunan</div><div style="margin:8px 0 12px"><span class="big">' + c.sisa + '</span> <span class="muted">/ ' + c.jatah + ' hari</span></div><div class="prog"><i style="width:' + pc + '%"></i></div>' + (belumAktif(c) ? '<div style="font-size:13px;margin-top:10px;color:var(--st-late)">' + infoAktif(c) + '</div>' : '') + '</div>' +
       statBox('cal-ok', 'cuti', 'Terpakai tahun ini', c.terpakai, 'hari') + statBox('clock', 'late', 'Menunggu persetujuan', c.menunggu, 'pengajuan') + '</div>' +
@@ -498,44 +498,61 @@ V.cuti = {
 };
 
 /* ═════════ FORM AJUKAN CUTI ═════════ */
+/* Cuti bisa digabung hari libur bergilir: tanggal yang ditandai Libur tidak memotong sisa cuti. */
+function bisaGabung(f) { return S.b.cfg.modeShift && S.b.cfg.liburMinggu > 0 && f.jenis !== 'Cuti Sakit'; }
+function hariRentang(f) { var a = [], c = f.mulai, g = 0; if (!c || !f.selesai || f.selesai < c) return a; while (c <= f.selesai && g++ < 60) { a.push(c); c = addD(c, 1); } return a; }
+function liburPilih(f) { return f.gabung && bisaGabung(f) ? hariRentang(f).filter(function (d) { return (f.libur || []).indexOf(d) >= 0 && workdaysC(d, d); }) : []; }
+function masukLagiC(s) { var d = addD(s, 1), g = 0; while (!workdaysC(d, d) && g++ < 30) d = addD(d, 1); return d; }
+function liburKet(x) { return x.libur && x.libur.length ? x.libur.map(function (d) { return fTgl(d); }).join(', ') : ''; }
+function gabungHtml() {
+  var f = S.ui.cf; if (!bisaGabung(f)) return ''; var a = hariRentang(f), l = liburPilih(f);
+  return '<div class="fld"><label>Digabung dengan hari libur?</label><div class="seg" style="justify-self:start">' + [['', 'Tidak'], ['1', 'Ya, ada liburnya']].map(function (x) { return '<button type="button" class="' + (!!x[0] === !!f.gabung ? 'on' : '') + '" data-a="cfgabung" data-v="' + x[0] + '" aria-pressed="' + (!!x[0] === !!f.gabung) + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
+    (!f.gabung ? '<p class="muted" style="margin:0;font-size:13px">Semua tanggal yang dipilih dihitung sebagai cuti.</p>' : a.length < 2 ? '<div class="banner info">' + ic('info') + '<span>Masukkan juga tanggal liburnya di Tanggal Mulai atau Tanggal Selesai. Contoh: cuti tanggal 7 dan libur tanggal 8, isi 7 sampai 8.</span></div>' :
+      '<div><div class="muted" style="font-size:13px;margin-bottom:8px">Tekan tanggal yang merupakan hari libur Anda.</div><div class="tgls">' + a.map(function (d) { var on = l.indexOf(d) >= 0, nas = !workdaysC(d, d); return '<button type="button" class="tgl' + (nas ? ' nas' : on ? ' on' : '') + '" data-a="cftgl" data-d="' + d + '"' + (nas ? ' disabled' : '') + ' aria-pressed="' + on + '"><b>' + HARI[dow(d)].slice(0, 3) + ', ' + fTgl(d).replace(/ \d{4}$/, '') + '</b><span>' + (nas ? 'Libur nasional' : on ? 'Libur' : 'Cuti') + '</span></button>'; }).join('') + '</div></div>');
+}
+ACT.cfgabung = function (el) { S.ui.cf.gabung = !!el.getAttribute('data-v'); cfUpdate(); };
+ACT.cftgl = function (el) { var f = S.ui.cf, d = el.getAttribute('data-d'), a = f.libur = f.libur || [], i = a.indexOf(d); if (i < 0) a.push(d); else a.splice(i, 1); cfUpdate(); var b = $('[data-a=cftgl][data-d="' + d + '"]'); if (b) b.focus(); };
 function cutiCalc() {
   var f = S.ui.cf || {}, jenis = f.jenis || 'Cuti Tahunan', m = f.mulai || '', s = f.selesai || '', c = S.b.cutiMine, msgs = [], hari = 0, ok = true;
   if (jenis === 'Cuti Tahunan' && (c.aktif === null || (c.aktif && (m || today()) < c.aktif))) { msgs.push(['bad', c.aktif === null ? infoAktif(c) : 'Cuti tahunan Anda baru aktif mulai ' + fTglL(c.aktif) + '. Untuk sakit atau keperluan mendesak, pilih jenis lain.']); ok = false; }
   if (m && s) {
     if (s < m) { msgs.push(['bad', 'Tanggal selesai tidak boleh sebelum tanggal mulai.']); ok = false; }
     else {
-      hari = workdaysC(m, s);
-      if (!hari) { msgs.push(['bad', 'Rentang tanggal tidak mengandung hari kerja.']); ok = false; }
+      var lb = liburPilih(f); hari = workdaysC(m, s) - lb.length;
+      if (f.gabung && bisaGabung(f) && !lb.length && m !== s) { msgs.push(['warn', 'Tekan tanggal yang merupakan hari libur Anda.']); ok = false; }
+      if (lb.length && !hari) { msgs.push(['bad', 'Minimal satu hari harus berupa cuti.']); ok = false; }
+      else if (!hari) { msgs.push(['bad', 'Rentang tanggal tidak mengandung hari kerja.']); ok = false; }
       var ov = c.items.filter(function (x) { return (x.status === 'Menunggu' || x.status === 'Disetujui') && x.mulai <= s && m <= x.selesai; });
       if (ov.length) { msgs.push(['bad', 'Bentrok dengan pengajuan lain (' + fTgl(ov[0].mulai) + ' – ' + fTgl(ov[0].selesai) + ').']); ok = false; }
       if (jenis === 'Cuti Tahunan' && hari > c.sisa) { msgs.push(['bad', 'Sisa cuti tidak mencukupi (butuh ' + hari + ', tersedia ' + c.sisa + ').']); ok = false; }
       var t = today(); if (m < (jenis === 'Cuti Sakit' ? addD(t, -7) : t)) { msgs.push(['bad', 'Tanggal mulai tidak boleh di masa lalu.']); ok = false; }
     }
   } else ok = false;
-  return { hari: hari, msgs: msgs, ok: ok, pot: jenis === 'Cuti Tahunan' };
+  return { hari: hari, msgs: msgs, ok: ok, libur: m && s && s >= m ? liburPilih(f) : [], pot: jenis === 'Cuti Tahunan' };
 }
 V.cutiForm = {
   html: function () {
-    var f = S.ui.cf = S.ui.cf || { jenis: 'Cuti Tahunan', mulai: '', selesai: '', alasan: '', file: null }, c = S.b.cutiMine, k = cutiCalc(), t = today();
+    var f = S.ui.cf = S.ui.cf || { jenis: 'Cuti Tahunan', mulai: '', selesai: '', alasan: '', file: null, gabung: false, libur: [] }, c = S.b.cutiMine, k = cutiCalc(), t = today();
     var side = '<div class="card sticky"><h3>Ringkasan</h3><div style="margin-top:14px">' +
-      '<div class="kvr"><span>Sisa cuti saat ini</span><b>' + c.sisa + ' hari</b></div><div class="kvr"><span>Durasi pengajuan</span><b id="cf-dur">' + (k.hari || 0) + ' hari kerja</b></div>' +
+      '<div class="kvr"><span>Sisa cuti saat ini</span><b>' + c.sisa + ' hari</b></div><div class="kvr"><span>Dihitung cuti</span><b id="cf-dur">' + (k.hari || 0) + ' hari</b></div><div id="cf-rk">' + cfRk(k) + '</div>' +
       '<div class="kvr"><span>Sisa setelah disetujui</span><b id="cf-after">' + (k.pot ? Math.max(0, c.sisa - k.hari) : c.sisa) + ' hari</b></div><div id="cf-msg" style="display:grid;gap:10px">' + cfMsgs(k) + '</div></div></div>';
     var file = f.file ? '<div class="fchip">' + ic('file') + '<div style="flex:1;min-width:0"><b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(f.file.name) + '</b><span class="muted" style="font-size:12px">' + Math.round(f.file.size / 1024) + ' KB</span></div><button type="button" class="iconbtn" data-a="rmfile" aria-label="Hapus lampiran">' + ic('x') + '</button></div>' : '<div class="dz" id="dz" data-a="pickfile" role="button" tabindex="0">' + ic('upload') + '<b>Unggah ' + (f.jenis === 'Cuti Sakit' ? 'Surat Dokter' : 'Lampiran') + '</b><span class="muted" style="font-size:13px">Foto (JPG/PNG) atau PDF · maks 2 MB</span></div>';
     return '<button class="back" data-a="go" data-p="cuti">' + ic('arrow-l') + 'Kembali</button><div class="ph"><div><h1>Ajukan Cuti</h1><div class="sub">Pengajuan disetujui atasan langsung dulu, lalu HRD.</div></div></div>' +
       '<form id="f-cuti" class="cuti-grid" novalidate><div class="card" style="display:grid;gap:18px"><div class="fld"><label for="cf-jenis">Jenis Cuti<span class="req">*</span></label><select class="inp" id="cf-jenis" data-ch="cf">' + ['Cuti Tahunan', 'Cuti Sakit', 'Izin Penting'].map(function (j) { return '<option' + (j === f.jenis ? ' selected' : '') + '>' + j + '</option>'; }).join('') + '</select></div>' +
       '<div class="grid2"><div class="fld"><label for="cf-mulai">Tanggal Mulai<span class="req">*</span></label><input class="inp" type="date" id="cf-mulai" data-ch="cf" value="' + f.mulai + '" min="' + (f.jenis === 'Cuti Sakit' ? addD(t, -7) : t) + '" required></div>' +
       '<div class="fld"><label for="cf-selesai">Tanggal Selesai<span class="req">*</span></label><input class="inp" type="date" id="cf-selesai" data-ch="cf" value="' + f.selesai + '" min="' + (f.mulai || t) + '" required></div></div>' +
-      (S.b.cfg.modeShift ? '<div class="banner info">' + ic('info') + '<span>Pilih hanya tanggal Anda seharusnya masuk. Hari libur bergilir jangan disertakan, karena setiap tanggal yang dipilih dihitung sebagai cuti.</span></div>' : '') +
+      '<div id="cf-gab" style="display:grid;gap:12px">' + gabungHtml() + '</div>' +
       '<div class="fld"><label for="cf-alasan">Alasan<span class="req">*</span></label><textarea class="inp" id="cf-alasan" data-in="cf-alasan" rows="4" maxlength="500" placeholder="Jelaskan alasan pengajuan…" required>' + esc(f.alasan) + '</textarea><div class="muted" style="font-size:12px;text-align:right" id="cf-cnt">' + f.alasan.length + '/500</div></div>' +
       '<div class="fld"><label>' + (f.jenis === 'Cuti Sakit' ? 'Surat Dokter' : 'Lampiran <span class="opt">(opsional)</span>') + '</label>' + (f.jenis === 'Cuti Sakit' && S.b.cfg.sakit && S.b.cfg.sakit.surat ? '<div class="banner warn">' + ic('alert-c') + '<span>Hari sakit hanya dibayar bila ada surat dokter, maksimal ' + S.b.cfg.sakit.maks + ' hari per bulan.</span></div>' : '') + file + '<input type="file" id="cf-file" class="hidden" accept="application/pdf,image/jpeg,image/png"></div>' +
       '<div style="display:flex;gap:12px;justify-content:flex-end;flex-wrap:wrap"><button type="button" class="btn" data-a="go" data-p="cuti">Batal</button><button class="btn pri lg" type="submit" id="cf-sub"' + '>' + ic('check') + 'Kirim Pengajuan</button></div></div>' + side + '</form>';
   }
 };
 function cfMsgs(k) { return k.msgs.map(function (m) { return '<div class="banner ' + m[0] + '" role="alert">' + ic('alert-c') + '<span>' + esc(m[1]) + '</span></div>'; }).join(''); }
+function cfRk(k) { var f = S.ui.cf; return (k.libur.length ? '<div class="kvr"><span>Hari libur</span><b>' + k.libur.length + ' hari</b></div>' : '') + (f.mulai && f.selesai && f.selesai >= f.mulai ? '<div class="kvr"><span>Masuk lagi</span><b>' + fTgl(masukLagiC(f.selesai), true) + '</b></div>' : ''); }
 function cfUpdate() {
   var f = S.ui.cf, k = cutiCalc(), c = S.b.cutiMine;
   var set = function (id, v) { var e = document.getElementById(id); if (e) e.textContent = v; };
-  set('cf-dur', (k.hari || 0) + ' hari kerja'); set('cf-after', (k.pot ? Math.max(0, c.sisa - k.hari) : c.sisa) + ' hari');
+  set('cf-dur', (k.hari || 0) + ' hari'); var gb = document.getElementById('cf-gab'), rk = document.getElementById('cf-rk'); if (gb) gb.innerHTML = gabungHtml(); if (rk) rk.innerHTML = cfRk(k); set('cf-after', (k.pot ? Math.max(0, c.sisa - k.hari) : c.sisa) + ' hari');
   var m = document.getElementById('cf-msg'); if (m) m.innerHTML = cfMsgs(k);
   var s = document.getElementById('cf-selesai'); if (s) s.min = f.mulai || today();
 }
@@ -548,7 +565,7 @@ function readFile(file, max) {
 FORMS['f-cuti'] = function (form, ev) {
   var f = S.ui.cf, k = cutiCalc(); if (!f.mulai || !f.selesai) return toast('Tanggal mulai dan selesai wajib diisi.', 'bad');
   if (f.alasan.trim().length < 5) return toast('Alasan minimal 5 karakter.', 'bad'); if (!k.ok) return toast(k.msgs.length ? k.msgs[0][1] : 'Periksa kembali isian Anda.', 'bad');
-  var btn = $('#cf-sub'), d = { jenis: f.jenis, mulai: f.mulai, selesai: f.selesai, alasan: f.alasan.trim() };
+  var btn = $('#cf-sub'), d = { jenis: f.jenis, mulai: f.mulai, selesai: f.selesai, libur: k.libur, alasan: f.alasan.trim() };
   if (f.file) d.file = { name: f.file.name, mime: f.file.mime, b64: f.file.b64 };
   busy(btn, true, 'Mengirim…');
   api('cutiAjukan', d).then(function (r) {
@@ -587,12 +604,12 @@ function showLampiran(id, aksi, v) {
 function inboxList() { var ib = S.b.inbox; if (!ib) return []; var t = S.ui.pTab || 'Menunggu', q = (S.ui.pQ || '').toLowerCase(); return (ib.items[t] || []).filter(function (x) { return !q || x.nama.toLowerCase().indexOf(q) >= 0 || x.divisi.toLowerCase().indexOf(q) >= 0; }).sort(function (a, b) { return (b.canAct ? 1 : 0) - (a.canAct ? 1 : 0); }); }
 function reqCard(x, sel) {
   return '<div class="rq' + (sel ? ' on' : '') + '" data-a="selreq" data-id="' + x.id + '" role="button" tabindex="0"><div class="t1"><div class="lr">' + av(x.ini, x.nama) + '<div class="t"><b>' + esc(x.nama) + '</b><span>' + esc(x.jabatan) + (x.divisi ? ' · ' + esc(x.divisi) : '') + '</span></div></div>' + pillC(x) + '</div>' +
-    '<div class="t2"><span class="d">' + ic('cal') + fTgl(x.mulai) + (x.selesai !== x.mulai ? ' – ' + fTgl(x.selesai) : '') + '</span><span><span class="tag">' + esc(x.jenis) + '</span> ' + x.hari + ' hari</span></div></div>';
+    '<div class="t2"><span class="d">' + ic('cal') + fTgl(x.mulai) + (x.selesai !== x.mulai ? ' – ' + fTgl(x.selesai) : '') + '</span><span><span class="tag">' + esc(x.jenis) + '</span> ' + x.hari + ' hari' + (x.libur && x.libur.length ? ' + ' + x.libur.length + ' libur' : '') + '</span></div></div>';
 }
 function reqDetail(x) {
   if (!x) return '<div class="card dt sticky">' + empty('Pilih pengajuan di sebelah kiri untuk melihat detail.', 'cal-ok') + '</div>';
   return '<div class="card dt sticky"><div class="lr" style="margin-bottom:6px">' + av(x.ini, x.nama, 'lg') + '<div class="t"><b style="font-size:17px">' + esc(x.nama) + '</b><span>' + esc(x.jabatan) + ' · ' + esc(x.divisi) + '</span></div></div>' + '<div style="margin:10px 0">' + pillC(x) + '</div>' +
-    '<div class="kv"><div><small>Jenis Cuti</small><b>' + esc(x.jenis) + '</b></div><div><small>Durasi</small><b>' + x.hari + ' hari kerja</b></div><div><small>Tanggal</small><b>' + fTgl(x.mulai) + (x.selesai !== x.mulai ? ' – ' + fTgl(x.selesai) : '') + '</b></div><div><small>Sisa Cuti</small><b>' + (x.sisa == null ? '-' : x.sisa + ' hari') + '</b></div></div>' +
+    '<div class="kv"><div><small>Jenis Cuti</small><b>' + esc(x.jenis) + '</b></div><div><small>Dihitung Cuti</small><b>' + x.hari + ' hari</b></div>' + (x.libur && x.libur.length ? '<div><small>Digabung Libur</small><b>' + liburKet(x) + '</b></div>' : '') + '<div><small>Tanggal</small><b>' + fTgl(x.mulai) + (x.selesai !== x.mulai ? ' – ' + fTgl(x.selesai) : '') + '</b></div><div><small>Sisa Cuti</small><b>' + (x.sisa == null ? '-' : x.sisa + ' hari') + '</b></div>' + (x.masuk ? '<div><small>Masuk Lagi</small><b>' + fTgl(x.masuk, true) + '</b></div>' : '') + '</div>' +
     (x.bentrok ? '<div class="banner warn" style="margin-bottom:14px">' + ic('alert') + '<span>' + x.bentrok + ' anggota tim lain juga cuti pada rentang ini.</span></div>' : '') +
     (x.jenis === 'Cuti Sakit' && S.b.cfg.sakit && S.b.cfg.sakit.surat ? '<div class="banner ' + (x.lamp ? 'info' : 'warn') + '" style="margin-bottom:14px">' + ic(x.lamp ? 'info' : 'alert-c') + '<span>' + (x.lamp ? 'Periksa lampirannya. Bila disetujui, dianggap ada surat dokter.' : 'Tanpa surat dokter. Bila disetujui, hari sakit ini tidak dibayar.') + '</span></div>' : '') +
     '<div class="sec">Alasan</div><div class="box">' + esc(x.alasan) + '</div>' +
