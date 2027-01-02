@@ -82,7 +82,7 @@ function busy(btn, on, txt) {
 }
 
 /* ── penghubung server ── */
-var AMAN_ULANG = { init: 1, boot: 1, dashMe: 1, dashTeam: 1, absensi: 1, absensiTim: 1, rekap: 1, cutiMine: 1, inbox: 1, karyawan: 1, settings: 1, payInit: 1, payPeriode: 1, payLaporan: 1, slipMine: 1, kontrak: 1, ko: 1, koGet: 1, koBaru: 1, koTpl: 1, logoGet: 1 };   // hanya membaca
+var AMAN_ULANG = { init: 1, boot: 1, dashMe: 1, dashTeam: 1, absensi: 1, absensiTim: 1, rekap: 1, cutiMine: 1, inbox: 1, karyawan: 1, settings: 1, payInit: 1, payPeriode: 1, payLaporan: 1, payTutup: 1, payTutupLap: 1, slipMine: 1, kontrak: 1, ko: 1, koGet: 1, koBaru: 1, koTpl: 1, logoGet: 1 };   // hanya membaca
 function kirim(a, d, tok) {
   // text/plain agar browser tidak mengirim preflight OPTIONS, yang tidak didukung Apps Script
   return fetch(GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ a: a, t: tok, d: d || {} }), credentials: 'omit', redirect: 'follow', cache: 'no-store', referrerPolicy: 'no-referrer' })
@@ -343,12 +343,35 @@ function barHari() {
   return '<div class="card hbar" data-hbar><div class="i"><div><b>Hari ini</b><div class="muted" style="font-size:13px">' + (h.jm ? 'Masuk ' + h.jm.slice(0, 5) + (h.jp ? ' · Pulang ' + h.jp.slice(0, 5) : '') + (h.sf ? ' · ' + h.sf : '') : fTgl(h.tgl || today(), true)) + '</div></div>' + pill(st) + '</div><div class="b"><button class="btn pri" data-a="checkin"' + (off ? ' disabled' : '') + '>' + ic('login') + 'Check In</button><button class="btn" data-a="checkout"' + (h.jm && !h.jp ? '' : ' disabled') + '>' + ic('logout') + 'Check Out</button>' + l + '</div></div>';
 }
 function paintHero() { $$('[data-hbar]').forEach(function (e) { e.outerHTML = barHari(); }); $$('[data-hero]').forEach(function (e) { e.outerHTML = heroHtml(); }); }
-function getPos() {
+/* Mencari lokasi sampai 35 detik: GPS dan jaringan dicoba bersamaan, lalu diambil titik yang paling tepat.
+   cukup(p) = true bila titiknya sudah layak dipakai tanpa menunggu lagi. Hasil gagal: {k: kode, m: pesan}. */
+var LOK_LAMA = 35000;
+function getPos(cukup, kabar) {
   return new Promise(function (ok, no) {
-    if (!navigator.geolocation) return no('Browser tidak mendukung lokasi.');
-    navigator.geolocation.getCurrentPosition(function (p) { ok(p.coords); }, function (e) { no(e.code === 1 ? 'Izin lokasi ditolak. Izinkan akses lokasi di browser untuk absen.' : 'Lokasi tidak dapat dibaca. Coba lagi di tempat terbuka.'); }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 20000 });
+    var g = navigator.geolocation, baik = null, galat = 0, w = null, selesai = false, mulai = Date.now(), jam; if (!g) return no({ k: 'L0', m: 'Browser ini tidak mendukung lokasi.' });
+    var tutup = function (f, x) { if (selesai) return; selesai = true; clearInterval(jam); if (w != null) g.clearWatch(w); f(x); }, dapat = function (p) { var c = p.coords; if (!baik || c.accuracy <= baik.accuracy) baik = c; if (cukup ? cukup(c) : c.accuracy <= 60) tutup(ok, c); };
+    var gagal = function (e) { galat = e.code; if (e.code === 1) tutup(no, { k: 'L1', m: 'Izin lokasi untuk aplikasi ini ditolak.' }); }, jaringan = function () { if (!selesai) g.getCurrentPosition(dapat, gagal, { enableHighAccuracy: false, timeout: 15000, maximumAge: 30000 }); };
+    jam = setInterval(function () {
+      var d = Date.now() - mulai; if (kabar && kabar(Math.round(d / 1000), baik) === false) return tutup(no, null); if (d < LOK_LAMA) return;
+      if (baik) tutup(ok, baik); else tutup(no, galat === 2 ? { k: 'L2', m: 'HP belum bisa menentukan posisinya.' } : { k: 'L3', m: 'Sinyal GPS belum didapat setelah ' + LOK_LAMA / 1000 + ' detik.' });
+    }, 500);
+    w = g.watchPosition(dapat, gagal, { enableHighAccuracy: true, timeout: LOK_LAMA, maximumAge: 20000 }); jaringan(); setTimeout(function () { if (!baik) jaringan(); }, 17000);
   });
 }
+function jarakM(a, b, c, d) { var r = Math.PI / 180, x = Math.sin((c - a) * r / 2), y = Math.sin((d - b) * r / 2); return 12742000 * Math.asin(Math.sqrt(x * x + Math.cos(a * r) * Math.cos(c * r) * y * y)); }
+function lokasiKerja(lanjut) {
+  var c = S.b.cfg, rad = +c.lokasiRadius || 100, jr = function (p) { return jarakM(p.latitude, p.longitude, +c.lokasiLat, +c.lokasiLng); };
+  modal(mHead('Mencari lokasi Anda') + '<div class="mb" style="text-align:center;padding-block:28px"><span class="spin" style="display:inline-block"></span><p id="lok-st" style="margin:16px 0 4px;font-weight:600" role="status">Menghubungi GPS…</p><p class="muted" style="margin:0;font-size:13px">Biasanya beberapa detik. Di dalam ruangan atau mobil bisa sampai setengah menit.</p></div><div class="mf"><button class="btn" data-a="mclose">Batal</button></div>');
+  getPos(function (p) { return p.accuracy <= Math.max(100, rad) && jr(p) <= rad || p.accuracy <= 30; }, function (d, p) { var e = $('#lok-st'); if (!e) return false; e.textContent = p ? 'Memperjelas posisi, ketelitian ±' + Math.round(p.accuracy) + ' m' : d < 10 ? 'Menghubungi GPS…' : 'Masih mencari, ' + d + ' detik…'; }).then(function (p) {
+    if (!$('#lok-st')) { S.busyCk = 0; return; } closeModal(); if (p.accuracy > Math.max(100, rad) && jr(p) > rad) { S.busyCk = 0; return lokasiGagal({ k: 'L4', m: 'Posisi yang terbaca terlalu kasar, ketelitiannya ±' + Math.round(p.accuracy) + ' m.' }); } lanjut(p);
+  }, function (e) { S.busyCk = 0; if (!e || !$('#lok-st')) return; lokasiGagal(e); });
+}
+function lokasiGagal(e) {
+  var ip = /iPhone|iPad/.test(navigator.userAgent), L = { L1: ip ? ['Buka Pengaturan HP, lalu Privasi & Keamanan, lalu Layanan Lokasi.', 'Pilih Safari, lalu pilih Saat Menggunakan App dan nyalakan Lokasi Akurat.'] : ['Tekan lama ikon aplikasi, lalu Info aplikasi, lalu Izin, lalu Lokasi. Pilih Izinkan. Kalau tidak ada, lakukan pada aplikasi Chrome.', 'Di Chrome, tekan ikon di sebelah kiri alamat web, lalu Izin, dan nyalakan Lokasi.'], L0: ['Buka aplikasi ini lewat Chrome atau Safari versi terbaru.'] }[e.k] ||
+    (ip ? ['Pindah ke tempat yang langitnya terlihat, lalu tunggu sebentar.', 'Matikan Layanan Lokasi di Pengaturan, lalu nyalakan lagi.', 'Matikan Mode Daya Rendah.'] : ['Nyalakan Wi-Fi dan data seluler, walaupun Wi-Fi tidak tersambung. HP memakainya untuk mencari posisi.', 'Buka Setelan HP, lalu Lokasi, lalu Layanan lokasi, dan nyalakan Akurasi Lokasi Google.', 'Matikan mode hemat baterai.', 'Keluar dari mobil atau ruangan, buka Google Maps sampai titik birunya muncul, lalu coba lagi.']);
+  modal(mHead('Lokasi belum terbaca') + '<div class="mb"><p style="margin:0 0 12px"><b>' + esc(e.m) + '</b> Absen belum tercatat.</p><ol class="lokl">' + L.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol><p class="muted" style="margin:14px 0 0;font-size:13px">Masih gagal? Kirim layar ini ke HRD. Kode ' + e.k + '.</p></div><div class="mf"><button class="btn" data-a="mclose">Tutup</button><button class="btn pri" data-a="lokulang">Coba Lagi</button></div>');
+}
+ACT0.lokulang = function () { closeModal(); var u = S.ui.lokU; if (u) doCheck(u[0], u[1]); };
 function doCheck(kind, sf) {
   if (S.busyCk) return; S.busyCk = 1;
   var go2 = function (d) {
@@ -363,7 +386,7 @@ function doCheck(kind, sf) {
       segarkanAbsen(); if (kind === 'out') { S.b.lembur = null; S.fetched.lembur = 0; if (r.data.lemN) lemHitung(r.data.lemN); if (r.data.lem) lemTanya(r.data.lem, true); }
     });
   };
-  if (S.b.cfg.lokasiAktif) { toast('Mengambil lokasi…'); getPos().then(function (p) { go2({ lat: p.latitude, lng: p.longitude, acc: p.accuracy }); }, function (m) { S.busyCk = 0; toast(m, 'bad', 5000); }); }
+  if (S.b.cfg.lokasiAktif) { S.ui.lokU = [kind, sf]; lokasiKerja(function (p) { go2({ lat: p.latitude, lng: p.longitude, acc: p.accuracy }); }); }
   else go2({});
 }
 
@@ -894,18 +917,19 @@ function payPer() { return pay() && pay().per[payId()]; }
 function payRow(emp) { return payPer().rows.filter(function (r) { return r.emp === emp; })[0]; }
 function rentang(p) { return fTgl(p.from) + ' – ' + fTgl(p.to); }
 function pasang(p) { pay().per[p.id] = p; Object.keys(pay().opsi).forEach(function (k) { pay().opsi[k].forEach(function (o) { if (o.id === p.id) o.ok = p.ok; }); }); }
-function basiPay() { if (pay()) pay().per = {}; S.fetched.pay = 0; }
+function basiPay() { if (pay()) pay().per = {}; S.fetched.pay = 0; if (S.ui.tb) S.ui.tb.d = {}; }
 function stKirim(s) { return '<span class="pill ' + ({ Terkirim: 'aktif', Gagal: 'ditolak' }[s] || 'menunggu') + '">' + ({ Belum: 'Belum dikirim' }[s] || s) + '</span>'; }
 
 V.payroll = {
   html: function () {
-    var u = payU(), h = '<div class="ph"><div><h1>Payroll</h1><div class="sub">Dihitung otomatis dari absensi · hanya terlihat oleh pengguna berizin</div></div><div class="acts" id="py-acts">' + (u.tab === 'proses' ? payTombol() : '') + '</div></div>' +
-      '<div class="seg green" role="tablist" style="margin-bottom:20px">' + [['proses', 'Proses Gaji'], ['gaji', 'Data Gaji'], ['atur', 'Aturan & Akses']].map(function (t) { return '<button role="tab" class="' + (u.tab === t[0] ? 'on' : '') + '" data-a="pytab" data-v="' + t[0] + '">' + esc(t[1]) + '</button>'; }).join('') + '</div>';
+    var u = payU(), h = '<div class="ph"><div><h1>Payroll</h1><div class="sub">Dihitung otomatis dari absensi · hanya terlihat oleh pengguna berizin</div></div><div class="acts" id="py-acts">' + (u.tab === 'proses' ? payTombol() : u.tab === 'buku' ? bukuTombol() : '') + '</div></div>' +
+      '<div class="seg green pytabs" role="tablist" style="margin-bottom:20px">' + [['proses', 'Proses Gaji'], ['buku', 'Tutup Buku'], ['gaji', 'Data Gaji'], ['atur', 'Aturan & Akses']].map(function (t) { return '<button role="tab" class="' + (u.tab === t[0] ? 'on' : '') + '" data-a="pytab" data-v="' + t[0] + '">' + esc(t[1]) + '</button>'; }).join('') + '</div>';
     if (!pay()) return h + skel(6);
-    return h + (u.tab === 'proses' ? payProses() : u.tab === 'gaji' ? payGaji() : payAtur());
+    return h + (u.tab === 'proses' ? payProses() : u.tab === 'buku' ? payBuku() : u.tab === 'gaji' ? payGaji() : payAtur());
   },
   load: function () {
     if (!pay()) return bg('pay', 'payInit', {}, function (x) { S.b.pay = x; }, 'payroll', 0).then(function () { if (S.b && !pay()) toast('Data payroll gagal dimuat. Buka lagi menunya.', 'bad'); });
+    if (payU().tab === 'buku') return bukuMuat();
     var id = payId(), p = payPer(); if (p && Date.now() - (p._t || 0) < 20000) return;
     api('payPeriode', { id: id }).then(function (r) { if (!r.success) return toast(r.message, 'bad'); r.data._t = Date.now(); if (!S.b || !pay() || S.ui.kirim) return; pasang(r.data); if (S.page === 'payroll' && payU().tab === 'proses' && payId() === id) rerender(); });
   }
@@ -931,6 +955,7 @@ function payProses() {
   if (p.lembur && p.lembur.length) ban += '<div class="banner warn" style="margin-bottom:20px;flex-wrap:wrap">' + ic('alert-c') + '<span style="flex:1;min-width:200px">Ada lembur yang belum diputuskan: ' + esc(p.lembur.slice(0, 5).join(', ')) + (p.lembur.length > 5 ? ', dan lainnya' : '') + '. Bila disetujui setelah periode ini ditutup, lemburnya dibayar di periode berikutnya.</span></div>';
   var nol = p.ok ? [] : p.rows.filter(function (r) { return r.ses && r.ses.jam && !r.tarif; }).map(function (r) { return r.nama; }); if (nol.length) ban += '<div class="banner warn" style="margin-bottom:20px;flex-wrap:wrap">' + ic('alert-c') + '<span style="flex:1;min-width:200px">Punya jam lembur tetapi tarifnya masih Rp 0: ' + esc(nol.join(', ')) + '.</span><button class="btn sm" data-a="pytab" data-v="gaji">Isi Tarif</button></div>';
   if (p.belum.length) ban += '<div class="banner warn" style="margin-bottom:20px;flex-wrap:wrap">' + ic('alert-c') + '<span style="flex:1;min-width:200px">' + p.belum.length + ' karyawan belum punya data gaji: ' + esc(p.belum.slice(0, 5).join(', ')) + (p.belum.length > 5 ? ', dan lainnya' : '') + '.</span><button class="btn sm" data-a="pytab" data-v="gaji">Isi Data Gaji</button></div>';
+  if (p.buku) ban += '<div class="banner info" style="margin-bottom:20px;flex-wrap:wrap">' + ic('file') + '<span style="flex:1;min-width:200px">Minggu ini melewati tutup buku ' + fTgl(p.buku.sd) + '. Dibayar sekali pada ' + fTgl(p.bayar) + ', dibukukan di ' + esc(p.buku.a) + ' ' + rp(p.buku.ja) + ' dan ' + esc(p.buku.b) + ' ' + rp(p.buku.jb) + '.</span><button class="btn sm" data-a="pytab" data-v="buku">Tutup Buku</button></div>';
   var kp = '<div class="g3p"><div class="card stat"><div class="t">Total Dibayar</div><div class="n rpn">' + rp(p.total) + '</div></div><div class="card stat"><div class="t">Karyawan ' + u.tipe + '</div><div class="n rpn">' + p.rows.length + ' <small>orang</small></div></div><div class="card stat"><div class="t">Tanggal Bayar</div><div class="n rpn">' + fTgl(p.bayar) + '</div></div></div>';
   if (!p.rows.length) return flt + ban + '<div class="card">' + empty('Belum ada karyawan ' + u.tipe.toLowerCase() + ' dengan data gaji.', 'users') + '<div style="text-align:center;padding-bottom:24px"><button class="btn pri" data-a="pytab" data-v="gaji">Isi Data Gaji</button></div></div>';
   var btn = function (r) { return '<button class="btn sm" data-a="pydet" data-id="' + r.emp + '">' + (p.ok ? 'Lihat' : 'Periksa') + '</button>'; }, jam = function (r) { return r.ses && r.ses.jam ? String(r.ses.jam).replace('.', ',') + ' j' : '–'; };
@@ -1027,7 +1052,7 @@ function kirimSemua(id, ulang) {
     });
   })();
 }
-ACT.pytab = function (el) { payU().tab = el.getAttribute('data-v'); if (S.page !== 'payroll') return go('payroll'); rerender(); if (payU().tab === 'proses') V.payroll.load(); };
+ACT.pytab = function (el) { payU().tab = el.getAttribute('data-v'); if (S.page !== 'payroll') return go('payroll'); rerender(); if (payU().tab === 'proses' || payU().tab === 'buku') V.payroll.load(); };
 ACT.pytipe = function (el) { payU().tipe = el.getAttribute('data-v'); S.ui.pyPg = 1; rerender(); V.payroll.load(); };
 CHG.pyper = function (el) { payU().id[payU().tipe] = el.value; S.ui.pyPg = 1; rerender(); V.payroll.load(); };
 CHG.pgf = function (el) { S.ui.pgF = el.value; S.ui.pgPg = 1; rerender(); };
@@ -1523,6 +1548,49 @@ function spBedaPasal(a) { return a.some(function (p) { return /berlaku selama 1 
 ACT.spselaras = function () { var e = S.ui.kt; e.pasal.forEach(function (p, i) { if (!/SP-1/.test(p.t)) return; SP_PASAL.forEach(function (r) { p.t = p.t.replace(r[0], r[1]); }); e.buka = i; }); e.ubah = e.isiUbah = true; rerender(); toast('Pasal sanksi disesuaikan. Periksa isinya, lalu tekan Simpan Template.', 'ok', 6000); };
 (function () { var f = V.kontpl.html; V.kontpl.html = function () { var h = f(), e = S.ui.kt; if (!e || e.j === 'kop' || !spBedaPasal(e.pasal)) return h; return h.replace('<div class="koe">', '<div class="banner warn kob" style="max-width:900px">' + ic('alert-c') + '<span>Pasal sanksi masih menulis SP berlaku 1 bulan, tanpa skorsing dan SP-3. Aplikasi memakai 6 bulan.</span><button class="btn sm" data-a="spselaras">Sesuaikan Pasal</button></div><div class="koe">'); }; })();
 
+/* ═════════ TUTUP BUKU GAJI ═════════ */
+function bukuU() { return S.ui.tb = S.ui.tb || { ym: '', opsi: null, d: {} }; }
+function bukuMuat(paksa) { var u = bukuU(), ym = u.ym, d = u.d[ym]; if (!paksa && d && Date.now() - d._t < 20000) return; api('payTutup', ym ? { ym: ym } : {}).then(function (r) { if (!S.b || !pay()) return; if (!r.success) return toast(r.message, 'bad', 5000); if (ym === u.ym) bukuPasang(r.data); }); }
+function bukuPasang(x) { var u = bukuU(); x.buku._t = Date.now(); u.opsi = x.opsi; u.ym = x.buku.ym; u.d[u.ym] = x.buku; if (S.page === 'payroll' && payU().tab === 'buku') rerender(); }
+function bukuKini() { var u = bukuU(); return u.d[u.ym]; }
+function bukuTombol() {
+  var b = bukuKini(); if (!b) return ''; var h = '<button class="btn" data-a="tblap"' + (b.total ? '' : ' disabled') + '>' + ic('file') + 'Laporan</button>';
+  return h + (b.kunci ? '<button class="btn" data-a="tbbuka">' + ic('pencil') + 'Buka Kunci</button>' : '<button class="btn pri" data-a="tbkunci"' + (b.siap && b.total ? '' : ' disabled') + '>' + ic('lock') + 'Kunci Tutup Buku</button>');
+}
+function payBuku() {
+  var u = bukuU(), b = bukuKini(); if (!u.opsi) return skel(5);
+  var h = '<div class="card fbar"><select class="inp" data-ch="tbym" style="min-width:min(100%,290px)" aria-label="Bulan buku">' + u.opsi.map(function (o, i) { return '<option value="' + o.ym + '"' + (o.ym === u.ym ? ' selected' : '') + '>' + o.nama + (o.kunci ? ' ✓' : i ? '' : ' (berjalan)') + '</option>'; }).join('') + '</select></div>'; if (!b) return h + skel(5);
+  var mg = b.ming.reduce(function (s, w) { return s + w.jml; }, 0), ban = function (k, i, t) { return '<div class="banner ' + k + '" style="margin-bottom:20px">' + ic(i) + '<span>' + t + '</span></div>'; }, sg = function (w) { return w.from === w.to ? fTgl(w.from) : fTgl(w.from) + ' – ' + fTgl(w.to); };
+  if (b.kunci) h += ban('ok', 'lock', 'Dikunci ' + esc(b.oleh) + ' pada ' + fTgl(b.waktu.slice(0, 10)) + '. Angkanya tidak berubah lagi. ' + (/^Terkirim/.test(b.lapor) ? 'Laporan sudah dikirim ke owner.' : b.lapor ? 'Laporan ke owner belum terkirim (' + esc(b.lapor.replace('Gagal: ', '')) + ').' : 'Laporan belum dikirim ke owner.'));
+  else if (!b.siap) h += ban('info', 'clock', 'Bulan ini masih berjalan, angkanya sementara. Bisa dikunci setelah ' + fTgl(b.to, true) + '.');
+  else if (b.belum.length) h += ban('warn', 'alert-c', 'Belum disetujui: ' + b.belum.map(function (w) { return (w.bulanan ? 'gaji bulanan ' : 'gaji mingguan ') + sg(w); }).join(', ') + '. Setujui dulu di Proses Gaji sebelum mengunci.');
+  else h += ban('info', 'info', 'Semua sudah siap. Periksa angkanya, lalu kunci.');
+  if (b.lewat.length) h += ban('warn', 'alert-c', 'Tidak termasuk periode yang belum disetujui saat dikunci: ' + b.lewat.map(sg).join(', ') + '.');
+  h += '<div class="g3p"><div class="card stat"><div class="t">Total Beban Gaji</div><div class="n rpn">' + rp(b.total) + '</div></div><div class="card stat"><div class="t">Gaji Bulanan</div><div class="n rpn">' + rp(b.bul.jml) + '</div></div><div class="card stat"><div class="t">Gaji Mingguan</div><div class="n rpn">' + rp(mg) + '</div></div></div>';
+  var ket = { awal: 'Bagian awal minggu, sisanya masuk bulan berikutnya', sisa: 'Sisa minggu dari bulan sebelumnya', '': '' }, st = function (w) { return '<span class="pill ' + (w.ok ? 'aktif">Disetujui' : 'menunggu">Belum disetujui') + '</span>'; };
+  var br = [{ nm: 'Bulanan', w: b.bul, k: b.bul.rows.length + ' karyawan' }].concat(b.ming.map(function (w) { return { nm: 'Mingguan', w: w, k: ket[w.belah] }; }));
+  h += '<div class="cards-m" style="margin-bottom:12px">' + br.map(function (x) { return '<div class="mcard"><div class="h"><div class="t"><b>' + sg(x.w) + '</b><div class="muted" style="font-size:12px;font-weight:400">' + x.nm + (x.k ? '. ' + x.k : '') + '</div></div><b style="white-space:nowrap">' + rp(x.w.jml) + '</b></div><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;font-size:13px"><span class="muted">Dibayar ' + fTgl(x.w.bayar) + '</span>' + st(x.w) + '</div></div>'; }).join('') + '</div>' +
+    '<div class="card tcard hide-m"><div class="tw"><table class="tbl"><thead><tr><th>Jenis</th><th>Hari kerja yang dibukukan</th><th>Dibayar</th><th>Status</th><th class="uang">Masuk Buku</th></tr></thead><tbody>' + br.map(function (x) { return '<tr><td><b>' + x.nm + '</b></td><td>' + sg(x.w) + (x.k ? '<div class="muted" style="font-size:12px">' + x.k + '</div>' : '') + '</td><td>' + fTgl(x.w.bayar) + '</td><td>' + st(x.w) + '</td><td class="uang"><b>' + rp(x.w.jml) + '</b></td></tr>'; }).join('') + '</tbody></table></div></div>';
+  return h + '<p class="muted" style="font-size:13px;margin-top:16px;max-width:70ch">Gaji mingguan tetap dibayar sekali tiap Sabtu. Tutup buku hanya membagi pencatatannya. Tambahan dan potongan dicatat di bagian akhir minggu. Kalau absensi direvisi setelah dikunci, selisihnya masuk bulan berikutnya.</p>';
+}
+CHG.tbym = function (el) { bukuU().ym = el.value; rerender(); bukuMuat(); };
+function bukuKunci(lewati) { var b = bukuKini(); api('payTutupKunci', { ym: b.ym, total: b.total, lewati: !!lewati }).then(function (r) { if (!r.success) { toast(r.message, 'bad', 6000); return bukuMuat(true); } bukuPasang(r.data); pay().per = {}; toast('Tutup buku ' + r.data.buku.nama + ' dikunci.', 'ok'); }); }
+ACT.tbkunci = function () {
+  var b = bukuKini(), n = b.belum.length;
+  confirmBox('Kunci tutup buku ' + b.nama + '?', n ? n + ' periode belum disetujui dan tidak akan masuk laporan bulan ini. Sebaiknya setujui dulu. Kalau gajinya memang dibayar di luar aplikasi, Anda bisa tetap mengunci.' : 'Total ' + rp(b.total) + '. Setelah dikunci, angkanya tidak berubah' + (pay().laporan.auto ? ' dan laporannya langsung dikirim ke owner.' : '.'), n ? 'Kunci Tanpa Periode Itu' : 'Kunci', function () { bukuKunci(n > 0); }, n > 0);
+};
+ACT.tbbuka = function () { var b = bukuKini(); confirmBox('Buka kunci ' + b.nama + '?', 'Angkanya dihitung ulang dari data terbaru dan perlu dikunci lagi.', 'Buka Kunci', function () { api('payTutupBuka', { ym: b.ym }).then(function (r) { if (!r.success) return toast(r.message, 'bad', 5000); bukuPasang(r.data); toast('Kunci dibuka.', 'ok'); }); }, true); };
+ACT.tblap = function (el) {
+  var b = bukuKini(); busy(el, true, 'Menyiapkan…');
+  api('payTutupLap', { ym: b.ym }).then(function (r) {
+    busy(el, false); if (!r.success) return toast(r.message, 'bad', 5000);
+    modal(mHead('Tutup buku ' + b.nama) + '<div class="mb" style="padding:0"><iframe id="lap-f" sandbox="allow-same-origin allow-modals" title="Pratinjau laporan" style="display:block;width:100%;height:58vh;border:0;background:#fff"></iframe></div><div class="mf" style="flex-wrap:wrap">' + (b.kunci ? '<button class="btn" data-a="tbmail">' + ic('mail') + (/^Terkirim/.test(b.lapor) ? 'Kirim Ulang ke Owner' : 'Kirim ke Owner') + '</button>' : '<span class="muted" style="margin-right:auto;font-size:13px">Sementara. Bisa dikirim ke owner setelah dikunci.</span>') + '<button class="btn" data-a="tbpdf">' + ic('pdf') + 'Unduh PDF</button><button class="btn pri" data-a="pylapcetak">' + ic('table') + 'Cetak</button></div>', true);
+    $('#modal-root .modal').style.maxWidth = '1040px'; $('#lap-f').srcdoc = r.data.html;
+  });
+};
+ACT.tbpdf = function (el) { busy(el, true, 'Menyiapkan…'); api('payTutupPdf', { ym: bukuU().ym }).then(function (r) { busy(el, false); if (!r.success) return toast(r.message, 'bad', 5000); dlB64(r.data.name, 'application/pdf', r.data.b64); toast('PDF diunduh.', 'ok'); }); };
+ACT.tbmail = function (el) { if (!pay().laporan.email) return toast('Isi dulu email owner di Aturan & Akses.', 'bad', 5000); busy(el, true, 'Mengirim…'); api('payTutupKirim', { ym: bukuU().ym }).then(function (r) { busy(el, false); if (!r.success) return toast(r.message, 'bad', 6000); closeModal(); bukuPasang(r.data); toast('Laporan terkirim ke ' + pay().laporan.email + '.', 'ok'); }); };
+
 /* ═════════ APLIKASI TERPASANG (PWA) ═════════ */
 var PWA = { ajak: null };
 function terpasang() { return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; }
@@ -1552,7 +1620,8 @@ ACT.refresh = function (el) { S.fetched.dt = 0; S.fetched.ib = 0; busy(el, true,
 ACT.surelcoba = function (el) { busy(el, true, 'Mengirim…'); api('surelContoh').then(function (r) { busy(el, false); if (r.success && r.data.galat) { S.ui.sh = null; rerender(); } toast(!r.success ? r.message : r.data.galat ? 'Terkirim lewat akun aplikasi, karena email HRD gagal: ' + r.data.galat : 'Email contoh dikirim ke ' + r.data.ke + '.', r.success && !r.data.galat ? 'ok' : 'bad', 6000); }); };
 ACT.dtab = function (el) { S.ui.dashTab = el.getAttribute('data-v'); gerakSiap(); rerender(); if (V.dash.load) V.dash.load(); };
 ACT.atab = function (el) { S.ui.absTab = el.getAttribute('data-v'); S.ui.absPg = 1; rerender(); V.absensi.load(); };
-ACT.checkin = function () { if (S.busyCk) return; if (S.b.cfg.modeShift) pilihShift(); else doCheck('in'); };
+ACT.checkin = function () { if (S.busyCk) return; if (S.b.cfg.lokasiAktif && navigator.geolocation) navigator.geolocation.getCurrentPosition(function () { }, function () { }, { enableHighAccuracy: true, timeout: 30000, maximumAge: 20000 });   // bangunkan GPS selagi memilih shift
+  if (S.b.cfg.modeShift) pilihShift(); else doCheck('in'); };
 ACT.shift = function (el) { var s = el.getAttribute('data-s'); closeModal(); doCheck('in', s); };
  ACT.checkout = function () { confirmBox('Check-out sekarang?', 'Jam pulang Anda akan dicatat pada pukul ' + jNow().t.slice(0, 5) + '.', 'Ya, Check-out', function () { doCheck('out'); }); };
 ACT.pg = function (el) { S.ui[el.getAttribute('data-k')] = +el.getAttribute('data-p'); rerender(); };
@@ -1599,7 +1668,7 @@ ACT.kedit = function (el) { var k = (S.b.karyawan || []).filter(function (x) { r
 ACT.swk = function (el) { var on = !el.classList.contains('on'); el.classList.toggle('on', on); el.setAttribute('aria-checked', on); };
 ACT.stab = function (el) { S.ui.sh = null; S.ui.setTab = el.getAttribute('data-v'); rerender(); };
 ACT.swset = function (el) { capJam(); var d = setDraft(), f = el.getAttribute('data-f'); d[f] = !d[f]; rerender(); };
-ACT.myloc = function (el) { busy(el, true, 'Membaca…'); getPos().then(function (p) { busy(el, false); capJam(); var d = setDraft(); d.lokasiLat = p.latitude.toFixed(6); d.lokasiLng = p.longitude.toFixed(6); rerender(); toast('Koordinat diisi dari lokasi Anda (akurasi ±' + Math.round(p.accuracy) + ' m).', 'ok'); }, function (m) { busy(el, false); toast(m, 'bad'); }); };
+ACT.myloc = function (el) { busy(el, true, 'Membaca…'); getPos().then(function (p) { busy(el, false); capJam(); var d = setDraft(); d.lokasiLat = p.latitude.toFixed(6); d.lokasiLng = p.longitude.toFixed(6); rerender(); toast('Koordinat diisi dari lokasi Anda (akurasi ±' + Math.round(p.accuracy) + ' m).', 'ok'); }, function (m) { busy(el, false); toast((m && m.m) || 'Lokasi belum terbaca.', 'bad', 5000); }); };
 ACT.pickLogo = function () { $('#s-logo').click(); };
 ACT.cancelLogo = function () { S.ui.logoPend = null; rerender(); };
 ACT.saveLogo = function (el) {
